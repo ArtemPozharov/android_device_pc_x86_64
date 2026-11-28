@@ -15,4 +15,11 @@ for props in /sys/bus/i2c/devices/*/*/input/input*/properties \
     done
     [ -w "$dev/power/wakeup" ] && echo disabled > "$dev/power/wakeup"
 done
+# Wired network cards (PCI class 0x0200) wake the PC when their link changes, and the link changes while
+# the PC goes to sleep: every suspend of a Latitude 7490 (e1000e) aborted at once. Android has no use for
+# wake-on-LAN; Wi-Fi cards are left as they are.
+for dev in /sys/bus/pci/devices/*; do
+    case $(cat "$dev/class" 2>/dev/null) in 0x0200*) ;; *) continue ;; esac
+    [ -w "$dev/power/wakeup" ] && echo disabled > "$dev/power/wakeup"
+done
 exit 0
