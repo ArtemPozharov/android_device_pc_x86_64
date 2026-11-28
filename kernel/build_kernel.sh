@@ -22,11 +22,52 @@ export KBUILD_BUILD_HOST=${KBUILD_BUILD_HOST:-lineage-pc}
 export LOCALVERSION=
 MAKE=(make -C "$SRC" O="$OUT" LLVM=1 PATH="$CLANG:$PATH")
 
+mkdir -p "$OUT"
 # Our fixes on top of upstream (kernel/patches/*.patch), each applied once.
 for patch in "$HERE"/patches/*.patch; do
     git -C "$SRC" apply --reverse --check "$patch" 2>/dev/null || git -C "$SRC" apply "$patch"
 done
-mkdir -p "$OUT"
+
+# Microsoft Surface support from linux-surface (external/linux-surface, our fork of
+# github.com/linux-surface/linux-surface), its patch sets for this kernel version: the IPTS and ITHC
+# touch screens, Marvell Wi-Fi and Bluetooth quirks, the Surface Aggregator's RTC and devices, buttons,
+# Type Cover, shutdown and GPE quirks. They act on Surface hardware only. Left out: secureboot (its NX
+# revert does nothing with CONFIG_EFI_DXE_MEM_ATTRIBUTES, and Android does not hibernate) and cameras
+# (no camera HAL for IPU3, and it changes ACPI device enumeration on every PC).
+SURFACE=${KERNEL_SURFACE_PATCHES:-$TOP/external/linux-surface/patches/7.2}
+SURFACE_SETS=(surface3 mwifiex ath10k ipts ithc surface-sam surface-sam-over-hid surface-button
+    surface-typecover surface-shutdown surface-gpe amd-gpio hid-surface)
+SURFACE_FILES=()
+for set in "${SURFACE_SETS[@]}"; do
+    found=("$SURFACE"/[0-9][0-9][0-9][0-9]-"$set".patch)
+    [[ -f ${found[0]} ]] || { echo "build_kernel: no linux-surface patch set $set in $SURFACE" >&2; exit 1; }
+    SURFACE_FILES+=("${found[0]}")
+done
+surface_series() { cat "${SURFACE_FILES[@]}"; }
+# Upstream's copy of each file the series touches, with the whole series on top, in folder $1. Later
+# sets change lines earlier ones changed, which `git apply --reverse --check` cannot follow: the series
+# counts as applied when the source tree's files match these. Our own patches touch none of these files.
+surface_expected() {
+    local file
+    surface_series | git apply --numstat | cut -f3 | sort -u | while read -r file; do
+        git -C "$SRC" cat-file -e "HEAD:$file" 2>/dev/null || continue
+        mkdir -p "$1/$(dirname "$file")"
+        git -C "$SRC" show "HEAD:$file" > "$1/$file"
+    done
+    surface_series | (cd "$1" && GIT_CEILING_DIRECTORIES=$(dirname "$1") git apply --whitespace=nowarn)
+}
+surface_applied() {
+    local file
+    while read -r file; do
+        cmp -s "$1/$file" "$SRC/$file" || return 1
+    done < <(cd "$1" && find . -type f)
+}
+EXPECTED=$OUT/surface-patched
+rm -rf "$EXPECTED"
+mkdir -p "$EXPECTED"
+surface_expected "$EXPECTED"
+surface_applied "$EXPECTED" || surface_series | git -C "$SRC" apply --whitespace=nowarn
+rm -rf "$EXPECTED"
 python3 "$HERE/kconfig.py" signing "$OUT/signing.config" "$SIGNING_KEY"
 python3 "$HERE/kconfig.py" merge "$OUT/.config" "$HERE/fedora-7.2.config" "$REQUIRED" "$HERE/pc.config" \
     "$OUT/signing.config"

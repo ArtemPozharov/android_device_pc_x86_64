@@ -284,6 +284,22 @@ adb logcat
 
 The first connection shows the usual prompt on the PC's screen to allow the computer's key.
 
+## Surface devices
+
+Microsoft Surface PCs need drivers and quirks that upstream Linux does not have yet. `kernel/build_kernel.sh`
+applies them from [linux-surface](https://github.com/linux-surface/linux-surface), through our fork
+[mateusseiboth/linux-surface](https://github.com/mateusseiboth/linux-surface) (`external/linux-surface`),
+using its patch sets for the kernel's version (`patches/7.2`): the IPTS and ITHC touch screens and pens
+(the raw data goes to iptsd), Marvell Wi-Fi and Bluetooth quirks, the Surface Aggregator's RTC and
+devices, buttons, Type Cover, shutdown and GPE quirks, Surface 3 and Surface Laptop 4 AMD fixes, and
+ath10k's board file options. They only act on Surface hardware, and `kernel/pc.config` builds the drivers
+they add as modules. Two sets are left out: `secureboot` (its NX revert changes nothing with
+`CONFIG_EFI_DXE_MEM_ATTRIBUTES`, and Android does not hibernate) and `cameras` (there is no camera HAL
+for IPU3, and it changes ACPI device enumeration on every PC).
+
+Marvell Wi-Fi (`mwifiex`: every Surface Pro 3 to 7, Surface Book, Surface Laptop 1 and 2) names its
+interface `wlan0` here, not `mlan0` (`kernel/patches/`): Android's Wi-Fi only uses `wlan0`.
+
 ## Power
 
 `android.hardware.power-service.pc` (`power/`) is the device's IPower (AIDL V7), in place of AOSP's
@@ -336,7 +352,7 @@ be set) and `vendor.pc.power.charge_limit_fixed` (the fixed cap, when that is al
 
 | Path | What |
 |---|---|
-| `kernel/` | kernel config fragments, `kconfig.py` (merge/check against android-base.config), build and firmware scripts |
+| `kernel/` | kernel config fragments, our kernel patches (`patches/`), `kconfig.py` (merge/check against android-base.config), build and firmware scripts |
 | `initrd/` | `pc_init.c`, the initrd's `/init` |
 | `iso/` | `build_iso.py`: live ISO (BIOS and UEFI with Secure Boot); also builds the installed system's GRUB (`grubx64.efi`, and `grub-pc/` for BIOS) |
 | `secureboot/` | `make_keys.sh` (your key pair), `fetch_shim.sh` (Fedora's shim), `secureboot.py` (key and shim lookup, SBAT, layout), `sb_boot_test.py` (QEMU check) |
@@ -448,6 +464,7 @@ license (see Credits).
 - The boot log comes from Mateus Seiboth's (me) projector boot log, [hy300-rk3566/android/bootlog](https://github.com/mateusseiboth/hy300-rk3566/tree/main/android/bootlog): its log model, stages and look, ported here to its native version.
   - Logo: capybara artwork by Mateus Seiboth (me).
   - `bootlog/font/` holds glyph strips rasterized from AOSP's DroidSansMono (`frameworks/base/data/fonts`, Apache License 2.0, `bootlog/font/NOTICE`).
+- [linux-surface](https://github.com/linux-surface/linux-surface): the Microsoft Surface kernel patches (touch screens, Wi-Fi quirks, Surface Aggregator and more), applied from our fork [mateusseiboth/linux-surface](https://github.com/mateusseiboth/linux-surface).
 - [Mesa](https://mesa3d.org), [minigbm](https://chromium.googlesource.com/chromiumos/platform/minigbm) (ChromiumOS), [drm_hwcomposer](https://gitlab.freedesktop.org/drm/hwcomposer), [linux-firmware](https://gitlab.com/kernel-firmware/linux-firmware), the [Linux kernel](https://kernel.org) and [Fedora](https://fedoraproject.org)'s kernel configuration, used as the base of `kernel/fedora-7.2.config`.
 
 Thanks to everyone behind these projects. Files taken from them keep their original licenses and copyright notices.
