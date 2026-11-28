@@ -811,10 +811,14 @@ static void load_text(const char *kind, const char *lang, struct image *img)
 }
 
 /* Draws the update screen; it stays until close_screen(sc), once the update is in place. */
+/* The language of the update just applied, for the first start's message after it. */
+static char update_lang[8] = "en";
+
 static void show_update_screen(const char *root, const struct options *o, struct screen *screen)
 {
 	char lang[8];
 	read_update_language(root, o, lang, sizeof lang);
+	snprintf(update_lang, sizeof update_lang, "%s", lang);
 	struct screen sc;
 	const char *why = open_screen(&sc);
 	if (why) {
@@ -1291,6 +1295,112 @@ static int mount_data(const struct options *o, struct plan *p)
 	return mount_kind(p->data_kind, p->root, p->data, ANDROID_ROOT "/data", MS_NOSUID | MS_NODEV | MS_NOATIME);
 }
 
+/* ---- the first start's message ------------------------------------------------------------ */
+
+/* A system's first start (no package list yet: new user data, the live ISO, or the first boot of an update)
+ * spends minutes unpacking APEXes and compiling ART before Android's boot animation. Drawing a picture would
+ * not last: the kernel has no fbdev node and the graphics card's driver, a module, replaces the firmware's
+ * screen early on. Text on the console does: the kernel's console moves to the new driver and redraws it.
+ * A child keeps the console in text mode until SurfaceFlinger runs, then switches it to graphics mode so
+ * nothing repaints over Android (stop_text_console). */
+#define FIRST_START_MAX_SECONDS (30 * 60)
+
+static const struct {
+	const char *lang;
+	const char *title;
+	const char *note;
+} FIRST_START_TEXTS[] = {
+	{ "en", "Preparing the system", "The first start takes a few minutes." },
+	{ "pt", "Preparando o sistema", "A primeira inicialização leva alguns minutos." },
+	{ "es", "Preparando el sistema", "El primer inicio tarda unos minutos." },
+};
+
+static int is_first_start(int updated)
+{
+	return updated || access(ANDROID_ROOT "/data/system/packages.xml", F_OK);
+}
+
+static int has_surfaceflinger(void)
+{
+	DIR *d = opendir("/proc");
+	int found = 0;
+	for (struct dirent *e; d && !found && (e = readdir(d));) {
+		char path[NAME_MAX + 16], comm[32] = "";
+		if (e->d_name[0] < '1' || e->d_name[0] > '9')
+			continue;
+		snprintf(path, sizeof path, "/proc/%s/comm", e->d_name);
+		read_file(path, comm, sizeof comm);
+		found = !strcmp(comm, "surfaceflinger\n");
+	}
+	if (d)
+		closedir(d);
+	return found;
+}
+
+static size_t text_columns(const char *text)
+{
+	size_t n = 0;
+	for (const unsigned char *c = (const unsigned char *)text; *c; c++)
+		n += (*c & 0xc0) != 0x80;
+	return n;
+}
+
+static size_t put_centered(char *out, size_t len, unsigned row, unsigned cols, const char *text)
+{
+	size_t width = text_columns(text);
+	int n = snprintf(out, len, "\033[%u;%zuH%s", row, cols > width ? (cols - width) / 2 + 1 : 1, text);
+	return n > 0 && (size_t)n < len ? (size_t)n : 0;
+}
+
+/* Clears the console and writes the text in its middle, in one write: a driver taking over the screen
+ * can leave old text anywhere, and one write leaves nothing time to flicker. */
+static void draw_first_start(int fd, size_t t)
+{
+	struct winsize ws;
+	if (ioctl(fd, TIOCGWINSZ, &ws) || ws.ws_row < 4 || ws.ws_col < 20)
+		return;
+	char buf[512];
+	size_t used = (size_t)snprintf(buf, sizeof buf, "\033[?25l\033[2J");
+	used += put_centered(buf + used, sizeof buf - used, ws.ws_row / 2, ws.ws_col, FIRST_START_TEXTS[t].title);
+	used += put_centered(buf + used, sizeof buf - used, ws.ws_row / 2 + 2, ws.ws_col, FIRST_START_TEXTS[t].note);
+	if (write(fd, buf, used) < 0)
+		say("first start text: %s", strerror(errno));
+}
+
+/* The graphics card's driver changes the console's size when it takes over, and that can wipe or move the
+ * text: it is written again every second. */
+static void keep_first_start(int fd, size_t t)
+{
+	for (int i = 0; i < FIRST_START_MAX_SECONDS && !has_surfaceflinger(); i++) {
+		draw_first_start(fd, t);
+		sleep(1);
+	}
+	if (ioctl(fd, KDSETMODE, KD_GRAPHICS))
+		say("%s stays in text mode: %s", SCREEN_CONSOLE, strerror(errno));
+}
+
+static void show_first_start(int quiet)
+{
+	int fd = open(SCREEN_CONSOLE, O_RDWR | O_NOCTTY | O_CLOEXEC);
+	if (fd < 0) {
+		stop_text_console();
+		return;
+	}
+	size_t t = 0;
+	for (size_t i = 0; i < sizeof FIRST_START_TEXTS / sizeof *FIRST_START_TEXTS; i++)
+		t = strcmp(FIRST_START_TEXTS[i].lang, update_lang) ? t : i;
+	say("first start: the console shows that the system is being prepared");
+	/* Kernel messages would scroll the text away; the debug entries (no quiet) keep them. */
+	if (quiet)
+		write_text(PRINTK, "1");
+	draw_first_start(fd, t);
+	if (fork() == 0) {
+		keep_first_start(fd, t);
+		_exit(0);
+	}
+	close(fd);
+}
+
 static void keep_live_logs(const struct plan *p)
 {
 	if (!p->logs[0])
@@ -1418,7 +1528,8 @@ static int stage1(void)
 	if (strcmp(p.data_kind, "tmpfs"))
 		mount(NULL, SRC_MOUNT, NULL, MS_REMOUNT, NULL);
 	/* The update may change the system's form (an image now, a folder before). */
-	if (apply_staged_update(p.root, &o) && make_plan(p.root, &o, &p))
+	int updated = apply_staged_update(p.root, &o);
+	if (updated && make_plan(p.root, &o, &p))
 		halt_with("the updated system is missing");
 
 	if (mount_root(&p))
@@ -1432,7 +1543,10 @@ static int stage1(void)
 	say("system %s (%s), data %s (%s), %d add-ons; starting Android", p.system, p.system_kind, p.data,
 	    p.data_kind, p.addon_count);
 
-	stop_text_console();
+	if (is_first_start(updated))
+		show_first_start(strstr(cmdline, " quiet") != NULL);
+	else
+		stop_text_console();
 	if (chdir(ANDROID_ROOT) || mount(".", "/", NULL, MS_MOVE, NULL) || chroot(".") || chdir("/"))
 		halt_with("cannot switch to the Android root");
 	for (size_t i = 0; i < sizeof FIRST_STAGE / sizeof *FIRST_STAGE; i++)
