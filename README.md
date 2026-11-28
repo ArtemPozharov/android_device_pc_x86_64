@@ -199,10 +199,21 @@ gap or the MBR gap), and keeps GRUB's modules and menu in `pc-grub/` on the inst
 lists every install on the computer plus the other systems it finds (Windows, other Linux).
 
 Kernel command line: `pc.src=<folder>` (default `lineage`), `pc.live=1` (data in RAM),
+`pc.persist=1` with `pc.live=1` (data in `LineageOS/userdata.img` on the stick, see below),
 `pc.previous=1` (boot the previous system), `pc.id=<id>` (only a folder holding `install-<id>.id`; the
 live ISO uses `pc.id=live`, so a USB stick and an installed system never boot each other), plus `androidboot.hardware=pc` and
 `firmware_class.path=/vendor/firmware`. The system image or folder must live on a Linux file system
 (ext4, f2fs, btrfs) when extracted; on NTFS/exFAT use `system.img` and `data.img`.
+
+### Persistent live USB
+
+The GRUB entry **LineageOS (persistent: keep data on the USB stick)** keeps apps, settings and files on the
+stick instead of RAM. The first boot asks the size in GB on the screen (Enter, or 60 seconds without an
+answer, takes the default: 8 GB or what fits) and creates `LineageOS/userdata.img` on the partition that
+holds the ISO: Ventoy's exFAT, or the stick Rufus made in ISO mode (FAT32 holds at most 4 GB). The next
+boots mount it again without asking. `pc-init` writes a small empty ext4 from the initrd (`build_iso.py`
+keeps only its non-zero blocks), grows the file and then the file system online. A stick written as a disk
+image (iso9660, DD mode) has no writable partition: that boot keeps the data in RAM and says so.
 
 ## Linux terminal
 

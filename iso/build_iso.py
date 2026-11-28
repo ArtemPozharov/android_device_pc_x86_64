@@ -6,7 +6,8 @@
 The ISO holds the install folder /lineage (kernel, initrd.img with pc-init, system.img, install-live.id,
 grubx64.efi: the GRUB the installer puts on the ESP, shimx64.efi and mmx64.efi for the installer too,
 ENROLL_THIS_KEY_IN_MOKMANAGER.der and SECURE_BOOT.txt, and grub-pc/: boot.img, core.img and the i386-pc
-modules it writes to a BIOS disk) and a GRUB menu that boots it live: user data stays in RAM (pc.live=1).
+modules it writes to a BIOS disk) and a GRUB menu that boots it live: user data stays in RAM (pc.live=1), or
+with the persistent entry in LineageOS/userdata.img on the stick (pc.persist=1).
 
 UEFI boots shim (signed by Microsoft) from the EFI system partition image efi.img; shim starts our GRUB,
 which, like the kernel, is signed with the builder's key ($PC_SECUREBOOT_KEYS, secureboot/make_keys.sh).
@@ -20,6 +21,7 @@ import argparse
 import gzip
 import os
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -72,6 +74,8 @@ BASE_CMDLINE = ('androidboot.hardware=pc androidboot.selinux=permissive firmware
 # computer (same folder name) is never booted as the live one.
 BOOT_ENTRIES = (
     ('LineageOS', f'pc.live=1 pc.id={LIVE_ID} quiet'),
+    # Apps, settings and files kept on the stick in LineageOS/userdata.img; the first boot asks its size.
+    ('LineageOS (persistent: keep data on the USB stick)', f'pc.live=1 pc.id={LIVE_ID} pc.persist=1 quiet'),
     ('LineageOS (safe graphics)', f'pc.live=1 pc.id={LIVE_ID} nomodeset'),
     ('LineageOS (debug: serial console, kernel log)',
      f'pc.live=1 pc.id={LIVE_ID} loglevel=7 8250.nr_uarts=4 console=ttyS0,115200'),
@@ -249,16 +253,56 @@ def is_android_sparse(image):
         return f.read(4) == SPARSE_MAGIC
 
 
+# The persistent data's template (pc-init's PERSIST_TEMPLATE): an empty ext4 of this size that pc-init
+# grows online to the size the user picks. 4 KiB blocks and the usual inode ratio, so the inode tables
+# stay in proportion once it grows.
+PERSIST_TEMPLATE = 'persist/userdata.pcx'
+PERSIST_FS_BYTES = 256 << 20
+PERSIST_BLOCK = 4096
+PERSIST_RECORD_MAX = 1 << 20
+
+
+def persist_template(work):
+    """The template's bytes: b'PCX1', the size (u64), then (offset u64, length u32, bytes) for each run of
+    non-zero blocks, up to a zero length. pc-init writes the records into a new file and leaves the rest
+    as zeros."""
+    img = work / 'persist.ext4'
+    with open(img, 'wb') as f:
+        f.truncate(PERSIST_FS_BYTES)
+    subprocess.run(['mke2fs', '-q', '-F', '-t', 'ext4', '-b', str(PERSIST_BLOCK), '-i', '16384', '-I', '256',
+                    '-L', 'data', '-E', 'lazy_itable_init=1,lazy_journal_init=1', str(img)], check=True)
+    data = img.read_bytes()
+    img.unlink()
+    zero = bytes(PERSIST_BLOCK)
+    out = [b'PCX1', struct.pack('<Q', PERSIST_FS_BYTES)]
+    runs, start = [], None
+    for off in range(0, len(data), PERSIST_BLOCK):
+        is_data = data[off:off + PERSIST_BLOCK] != zero
+        if start is not None and (not is_data or off - start >= PERSIST_RECORD_MAX):
+            runs.append((start, off))
+            start = None
+        if is_data and start is None:
+            start = off
+    if start is not None:
+        runs.append((start, len(data)))
+    for begin, end in runs:
+        out += [struct.pack('<QI', begin, end - begin), data[begin:end]]
+    out.append(struct.pack('<QI', 0, 0))
+    return b''.join(out)
+
+
 def build_initrd(out, work):
-    """initrd.img: a gzip'd newc cpio with the static pc-init as /init and the update screen's images in
-    /update (initrd/update_screen.py)."""
+    """initrd.img: a gzip'd newc cpio with the static pc-init as /init, the update screen's images in
+    /update (initrd/update_screen.py) and the persistent data's template."""
     root = work / 'initrd'
     root.mkdir()
+    (root / PERSIST_TEMPLATE).parent.mkdir()
+    (root / PERSIST_TEMPLATE).write_bytes(persist_template(work))
     subprocess.run(['cc', '-static', '-O2', '-Wall', '-Wextra', '-Werror', '-o', str(root / 'init'),
                     str(HERE.parent / 'initrd/pc_init.c')], check=True)
     sys.path.insert(0, str(HERE.parent / 'initrd'))
     from update_screen import write_assets  # noqa: E402 (PIL is only needed here)
-    names = ['init', 'update'] + write_assets(root / 'update')
+    names = ['init', 'update'] + write_assets(root / 'update') + [str(Path(PERSIST_TEMPLATE).parent), PERSIST_TEMPLATE]
     cpio = subprocess.run(['cpio', '-o', '-H', 'newc', '--quiet'], cwd=root, input=''.join(
         f'{name}\n' for name in names).encode(), capture_output=True, check=True).stdout
     out.write_bytes(gzip.compress(cpio))

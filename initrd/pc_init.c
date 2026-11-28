@@ -11,6 +11,8 @@
  *   pc.src=DIR      install folder, relative to the partition root (default: lineage)
  *   pc.live=1       keep user data in RAM (the live ISO)
  *   pc.previous=1   boot the system kept from before the last update (system.old.img / system.old/)
+ *   pc.persist=1    with pc.live=1: keep user data in LineageOS/userdata.img on the stick instead of RAM;
+ *                   the first boot asks its size and creates it
  *   iso-scan/filename=PATH  the live ISO is this file on some partition (multiboot sticks); without it,
  *                   pc-init also looks for our ISO (volume label LINEAGE_PC) at the root and one
  *                   folder down of every partition, as Ventoy keeps them
@@ -49,6 +51,8 @@
 #include <sys/mount.h>
 #include <sys/sysmacros.h>
 #include <sys/stat.h>
+#include <sys/statfs.h>
+#include <termios.h>
 #include <unistd.h>
 
 #define DEFAULT_SRC "lineage"
@@ -63,6 +67,23 @@
 #define FIND_TRIES 60
 /* The live ISO's boot logs: this folder at the root of the partition holding the ISO. */
 #define LIVE_LOGS "lineage-pc-logs"
+/* The live ISO's persistent user data (pc.persist=1): an ext4 image in this folder of the same partition.
+ * The first boot asks its size, copies in a small empty ext4 (the template build_iso.py puts in the
+ * initrd: its non-zero blocks only), grows the file and then the file system, online. */
+#define PERSIST_DIR "LineageOS"
+#define PERSIST_IMAGE SRC_MOUNT "/" PERSIST_DIR "/userdata.img"
+#define PERSIST_TEMPLATE "/persist/userdata.pcx"
+#define PERSIST_MAGIC "PCX1"
+#define GIB (1ULL << 30)
+#define MIB (1ULL << 20)
+/* FAT32 (a stick made in Rufus' ISO mode) holds no file of 4 GiB or more. */
+#define FAT_SUPER_MAGIC 0x4d44
+#define FAT_MAX_FILE (4 * GIB - MIB)
+#define PERSIST_RESERVE (256 * MIB)
+#define PERSIST_DEFAULT_GB 8
+#define PERSIST_ASK_SECONDS 60
+#define EXT4_BLOCK 4096
+#define EXT4_IOC_RESIZE_FS _IOW('f', 16, uint64_t)
 
 /* ---- options --------------------------------------------------------------------------- */
 
@@ -70,6 +91,7 @@ struct options {
 	char src[256];
 	int live;
 	int previous;
+	int persist;
 	char id[64];
 	char iso[256];
 };
@@ -77,6 +99,7 @@ struct options {
 static void set_src(struct options *o, const char *v) { snprintf(o->src, sizeof o->src, "%s", v); }
 static void set_live(struct options *o, const char *v) { o->live = !strcmp(v, "1"); }
 static void set_previous(struct options *o, const char *v) { o->previous = !strcmp(v, "1"); }
+static void set_persist(struct options *o, const char *v) { o->persist = !strcmp(v, "1"); }
 static void set_id(struct options *o, const char *v) { snprintf(o->id, sizeof o->id, "%s", v); }
 static void set_iso(struct options *o, const char *v) { snprintf(o->iso, sizeof o->iso, "%s", v); }
 
@@ -87,6 +110,7 @@ static const struct {
 	{ "pc.src=", set_src },
 	{ "pc.live=", set_live },
 	{ "pc.previous=", set_previous },
+	{ "pc.persist=", set_persist },
 	{ "pc.id=", set_id },
 	{ "iso-scan/filename=", set_iso },
 };
@@ -1069,6 +1093,204 @@ static int mount_root(struct plan *p)
 	return mount(SYSTEM_MOUNT, ANDROID_ROOT, NULL, MS_BIND, NULL);
 }
 
+/* ---- persistent user data for the live ISO (pc.persist=1) ---------------------------------- */
+
+/* The questions go to the screen's console and the answer comes from its keyboard: Android has not
+ * started, so this is the only way to ask. */
+static void tell(const char *fmt, ...)
+{
+	char msg[512];
+	va_list ap;
+	va_start(ap, fmt);
+	vsnprintf(msg, sizeof msg, fmt, ap);
+	va_end(ap);
+	int fd = open(SCREEN_CONSOLE, O_WRONLY | O_NOCTTY | O_CLOEXEC);
+	if (fd >= 0) {
+		dprintf(fd, "%s\n", msg);
+		close(fd);
+	}
+	fd = open("/dev/kmsg", O_WRONLY | O_CLOEXEC);
+	if (fd >= 0) {
+		dprintf(fd, "<5>pc-init: %s\n", msg);
+		close(fd);
+	}
+}
+
+/* The kernel's console level: while the image is made and grown, the loop device's errors on a stick
+ * that cannot zero a range (exFAT) would scroll over the question and the wait message. */
+#define PRINTK "/proc/sys/kernel/printk"
+
+static void write_text(const char *path, const char *text)
+{
+	int fd = open(path, O_WRONLY | O_CLOEXEC);
+	if (fd < 0)
+		return;
+	if (write(fd, text, strlen(text)) < 0)
+		say("cannot write %s: %s", path, strerror(errno));
+	close(fd);
+}
+
+static uint64_t persist_room(void)
+{
+	struct statfs st;
+	if (statfs(SRC_MOUNT, &st))
+		return 0;
+	uint64_t free_bytes = (uint64_t)st.f_bavail * (uint64_t)st.f_bsize;
+	uint64_t room = free_bytes > PERSIST_RESERVE ? free_bytes - PERSIST_RESERVE : 0;
+	return st.f_type == FAT_SUPER_MAGIC && room > FAT_MAX_FILE ? FAT_MAX_FILE : room;
+}
+
+/* A whole number of GB from 1 to max_gb, or 0. */
+static uint64_t parse_gb(const char *line, uint64_t max_gb)
+{
+	char *end;
+	unsigned long long gb = strtoull(line, &end, 10);
+	while (*end == ' ' || *end == '\n' || *end == '\r')
+		end++;
+	return end != line && !*end && gb >= 1 && gb <= max_gb ? gb : 0;
+}
+
+/* The size typed on the keyboard, or default_gb on Enter or after PERSIST_ASK_SECONDS without an answer. */
+static uint64_t ask_gb(uint64_t max_gb, uint64_t default_gb)
+{
+	int fd = open(SCREEN_CONSOLE, O_RDWR | O_NOCTTY | O_CLOEXEC);
+	if (fd < 0)
+		return default_gb;
+	tcflush(fd, TCIFLUSH);
+	uint64_t gb = 0;
+	while (!gb) {
+		dprintf(fd, "Size in GB, from 1 to %llu [%llu]: ", (unsigned long long)max_gb,
+			(unsigned long long)default_gb);
+		struct pollfd pfd = { .fd = fd, .events = POLLIN };
+		char line[64] = { 0 };
+		ssize_t n = poll(&pfd, 1, PERSIST_ASK_SECONDS * 1000) == 1 ? read(fd, line, sizeof line - 1) : 0;
+		int is_default = n <= 0 || line[0] == '\n';
+		gb = is_default ? default_gb : parse_gb(line, max_gb);
+		if (n <= 0)
+			dprintf(fd, "\n");
+	}
+	close(fd);
+	return gb;
+}
+
+static int read_exact(int fd, void *buf, size_t len)
+{
+	for (size_t done = 0; done < len;) {
+		ssize_t n = read(fd, (char *)buf + done, len - done);
+		if (n <= 0)
+			return -1;
+		done += (size_t)n;
+	}
+	return 0;
+}
+
+/* The template: PERSIST_MAGIC, its size (u64), then (offset u64, length u32, bytes) records up to a
+ * zero length. Everything not in a record is zero. */
+static int write_template(int out)
+{
+	int in = open(PERSIST_TEMPLATE, O_RDONLY | O_CLOEXEC);
+	char magic[4];
+	uint64_t size;
+	int ok = in >= 0 && !read_exact(in, magic, sizeof magic) && !memcmp(magic, PERSIST_MAGIC, 4) &&
+		 !read_exact(in, &size, sizeof size);
+	static char buf[1 << 20];
+	for (;;) {
+		uint64_t off;
+		uint32_t len;
+		if (!ok || read_exact(in, &off, sizeof off) || read_exact(in, &len, sizeof len) || !len ||
+		    len > sizeof buf)
+			break;
+		ok = !read_exact(in, buf, len) && pwrite(out, buf, len, (off_t)off) == (ssize_t)len;
+	}
+	if (in >= 0)
+		close(in);
+	return ok ? 0 : -1;
+}
+
+/* Written as .tmp and renamed at the end, so a stick pulled out midway leaves no half image. */
+static int create_persist_image(void)
+{
+	uint64_t room = persist_room();
+	uint64_t max_gb = (room + GIB / 2) / GIB;
+	if (max_gb < 1) {
+		tell("There is not enough free space on the USB stick for saved data.");
+		return -1;
+	}
+	uint64_t default_gb = max_gb < PERSIST_DEFAULT_GB ? max_gb : PERSIST_DEFAULT_GB;
+	tell("\033[2J\033[HSaved data: your apps, settings and files will stay on this USB stick, in %s/userdata.img.",
+	     PERSIST_DIR);
+	tell("Free space on the stick: about %llu GB.", (unsigned long long)max_gb);
+	uint64_t gb = ask_gb(max_gb, default_gb);
+	uint64_t size = gb * GIB > room ? room / EXT4_BLOCK * EXT4_BLOCK : gb * GIB;
+	tell("Creating %llu GB on the stick. On some sticks this takes a few minutes, please wait.",
+	     (unsigned long long)gb);
+	mkdir(SRC_MOUNT "/" PERSIST_DIR, 0755);
+	const char *tmp = PERSIST_IMAGE ".tmp";
+	int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+	int ok = fd >= 0 && !write_template(fd) && !ftruncate(fd, (off_t)size) && !fsync(fd);
+	int err = errno;
+	if (fd >= 0)
+		close(fd);
+	ok = ok && !rename(tmp, PERSIST_IMAGE);
+	sync();
+	if (ok)
+		return 0;
+	unlink(tmp);
+	tell("Could not create the saved data on the stick: %s.", strerror(err));
+	return -1;
+}
+
+/* The image may be larger than its file system: on the first boot, or after one cut short. */
+static void grow_persist_data(void)
+{
+	struct stat st;
+	int fd = open(ANDROID_ROOT "/data", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+	uint64_t blocks = !stat(PERSIST_IMAGE, &st) ? (uint64_t)st.st_size / EXT4_BLOCK : 0;
+	if (fd >= 0 && blocks && ioctl(fd, EXT4_IOC_RESIZE_FS, &blocks))
+		say("cannot grow the saved data to %llu blocks: %s", (unsigned long long)blocks, strerror(errno));
+	if (fd >= 0)
+		close(fd);
+}
+
+static int prepare_persist_data(struct plan *p)
+{
+	if (mount(NULL, SRC_MOUNT, NULL, MS_REMOUNT, NULL)) {
+		tell("This USB stick cannot keep saved data (written as a disk image). This boot keeps it in RAM.");
+		return -1;
+	}
+	if (!is_file(PERSIST_IMAGE) && create_persist_image())
+		return -1;
+	if (mount_image(PERSIST_IMAGE, ANDROID_ROOT "/data", MS_NOSUID | MS_NODEV | MS_NOATIME)) {
+		tell("Could not open the saved data in %s/userdata.img. This boot keeps it in RAM.", PERSIST_DIR);
+		return -1;
+	}
+	grow_persist_data();
+	snprintf(p->data, sizeof p->data, "%s/userdata.img (stick)", PERSIST_DIR);
+	p->data_kind = "img";
+	return 0;
+}
+
+static int mount_persist_data(struct plan *p)
+{
+	char level[64];
+	read_file(PRINTK, level, sizeof level);
+	write_text(PRINTK, "1");
+	int failed = prepare_persist_data(p);
+	char *end = level + strcspn(level, " \t\n");
+	*end = 0;
+	write_text(PRINTK, level[0] ? level : "4");
+	return failed;
+}
+
+static int mount_data(const struct options *o, struct plan *p)
+{
+	if (o->live && o->persist && !mount_persist_data(p))
+		return 0;
+	if (o->live && o->persist)
+		sleep(5);
+	return mount_kind(p->data_kind, p->root, p->data, ANDROID_ROOT "/data", MS_NOSUID | MS_NODEV | MS_NOATIME);
+}
+
 static void keep_live_logs(const struct plan *p)
 {
 	if (!p->logs[0])
@@ -1201,7 +1423,7 @@ static int stage1(void)
 
 	if (mount_root(&p))
 		halt_with("cannot mount the system");
-	if (mount_kind(p.data_kind, p.root, p.data, ANDROID_ROOT "/data", MS_NOSUID | MS_NODEV | MS_NOATIME))
+	if (mount_data(&o, &p))
 		halt_with("cannot mount the user data");
 	if (mount_kind(p.metadata_kind, p.root, p.metadata, ANDROID_ROOT "/metadata", MS_NOSUID | MS_NODEV | MS_NOATIME))
 		say("cannot mount /metadata");
