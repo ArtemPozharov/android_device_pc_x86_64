@@ -174,6 +174,17 @@ PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.hardware.bluetooth.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.bluetooth.xml \
     frameworks/native/data/etc/android.hardware.bluetooth_le.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.bluetooth_le.xml
 
+# Touch screens and pens of Surface devices with Intel IPTS: iptsd (external/iptsd, our fork of
+# linux-surface's) turns the raw data of the kernel's IPTS and ITHC drivers into touches through uinput.
+# pc-iptsd.sh finds the touch screen's hidraw node at boot (touch/); other PCs skip it.
+PRODUCT_PACKAGES += \
+    pc-iptsd.sh \
+    pc-iptsd.rc \
+    iptsd \
+    iptsd-check-device \
+    iptsd.conf \
+    iptsd-presets
+
 # Cameras: USB webcams through the external camera HAL.
 PRODUCT_PACKAGES += android.hardware.camera.provider-V1-external-service
 PRODUCT_COPY_FILES += \

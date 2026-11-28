@@ -92,6 +92,7 @@ two that live outside the Android tree).
 | [adb](https://github.com/mateusseiboth/android_packages_modules_adb) | adb root for the signed-in user. |
 | [logging](https://github.com/mateusseiboth/android_system_logging) | System apps read the logs without a consent dialog. |
 | [FreeRDP](https://github.com/mateusseiboth/FreeRDP) | FreeRDP, the RDP library behind the remote desktop and the RDP client. |
+| [iptsd](https://github.com/mateusseiboth/iptsd) | The touch screen and pen of Surface devices (linux-surface's daemon, built for Android). |
 
 ## Build
 
@@ -300,6 +301,24 @@ for IPU3, and it changes ACPI device enumeration on every PC).
 Marvell Wi-Fi (`mwifiex`: every Surface Pro 3 to 7, Surface Book, Surface Laptop 1 and 2) names its
 interface `wlan0` here, not `mlan0` (`kernel/patches/`): Android's Wi-Fi only uses `wlan0`.
 
+### Touch screen and pen (iptsd)
+
+On the Surface Pro 4 to 7 and Surface Book 1 to 3 (IPTS) and later models with ITHC, the kernel only
+delivers raw touch data (heatmaps and stylus reports) on a hidraw node. linux-surface's
+[iptsd](https://github.com/linux-surface/iptsd), built from our fork
+[mateusseiboth/iptsd](https://github.com/mateusseiboth/iptsd) (`external/iptsd`, branch `lineage-pc`),
+turns it into multitouch and stylus events through uinput: InputReader sees `IPTSD Virtual Touchscreen`
+and `IPTSD Virtual Stylus` as touch screens of the built-in display (`INPUT_PROP_DIRECT`, a virtual bus),
+so no `.idc` file is needed.
+
+At boot `touch/pc-iptsd.sh` checks whether the PC is a Surface (DMI vendor), then runs
+`iptsd-check-device` on every hidraw node for up to a minute and sets `vendor.iptsd.touchscreen` (or
+`vendor.iptsd.touchpad`) to the node it finds; `touch/pc-iptsd.rc` then starts `iptsd-touchscreen` (or
+`iptsd-touchpad`) on it, as the `system` user (the hidraw nodes and `/dev/uinput` are `system`'s), in
+the `iptsd` SELinux domain. Other PCs skip it at once. Device presets come from
+`/vendor/etc/iptsd/presets`; a `.conf` file dropped in `/data/vendor/iptsd` tunes a device without a new
+build (options in `/vendor/etc/iptsd/iptsd.conf`). iptsd logs to logcat as `iptsd`.
+
 ## Power
 
 `android.hardware.power-service.pc` (`power/`) is the device's IPower (AIDL V7), in place of AOSP's
@@ -465,6 +484,7 @@ license (see Credits).
   - Logo: capybara artwork by Mateus Seiboth (me).
   - `bootlog/font/` holds glyph strips rasterized from AOSP's DroidSansMono (`frameworks/base/data/fonts`, Apache License 2.0, `bootlog/font/NOTICE`).
 - [linux-surface](https://github.com/linux-surface/linux-surface): the Microsoft Surface kernel patches (touch screens, Wi-Fi quirks, Surface Aggregator and more), applied from our fork [mateusseiboth/linux-surface](https://github.com/mateusseiboth/linux-surface).
+  - [iptsd](https://github.com/linux-surface/iptsd): the touch screen and pen daemon (all its touch processing), built for Android from our fork [mateusseiboth/iptsd](https://github.com/mateusseiboth/iptsd), whose port is by Mateus Seiboth (me).
 - [Mesa](https://mesa3d.org), [minigbm](https://chromium.googlesource.com/chromiumos/platform/minigbm) (ChromiumOS), [drm_hwcomposer](https://gitlab.freedesktop.org/drm/hwcomposer), [linux-firmware](https://gitlab.com/kernel-firmware/linux-firmware), the [Linux kernel](https://kernel.org) and [Fedora](https://fedoraproject.org)'s kernel configuration, used as the base of `kernel/fedora-7.2.config`.
 
 Thanks to everyone behind these projects. Files taken from them keep their original licenses and copyright notices.

@@ -7,3 +7,7 @@ vendor.pc.power.profiles u:object_r:vendor_pc_power_prop:s0 exact string
 vendor.pc.power.charge_limit u:object_r:vendor_pc_power_prop:s0 exact bool
 vendor.pc.power.charge_limit_fixed u:object_r:vendor_pc_power_prop:s0 exact int
 vendor.pc.power.battery_tuned u:object_r:vendor_pc_power_prop:s0 exact bool
+
+# Set by pc-iptsd.sh (touch/): the IPTS touch screen's and touch pad's hidraw node; each starts an iptsd.
+vendor.iptsd.touchscreen u:object_r:vendor_iptsd_prop:s0 exact string
+vendor.iptsd.touchpad u:object_r:vendor_iptsd_prop:s0 exact string
