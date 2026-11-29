@@ -327,9 +327,10 @@ and `IPTSD Virtual Stylus` as touch screens of the built-in display (`INPUT_PROP
 so no `.idc` file is needed.
 
 At boot `touch/pc-iptsd.sh` checks whether the PC is a Surface (DMI vendor), then runs
-`iptsd-check-device` on every hidraw node for up to a minute and sets `vendor.iptsd.touchscreen` (or
-`vendor.iptsd.touchpad`) to the node it finds; `touch/pc-iptsd.rc` then starts `iptsd-touchscreen` (or
-`iptsd-touchpad`) on it, as the `system` user (the hidraw nodes and `/dev/uinput` are `system`'s), in
+`iptsd-check-device` on every hidraw node and sets `vendor.iptsd.touchscreen` (or
+`vendor.iptsd.touchpad`) to the node it finds. It keeps running (every 3 seconds): after a suspend the MEI
+bus resets and IPTS comes back under a new hidraw name, so a node that is gone is dropped and the new one
+is handed over. `touch/pc-iptsd.rc` (re)starts `iptsd-touchscreen` (or `iptsd-touchpad`) on every change, as the `system` user (the hidraw nodes and `/dev/uinput` are `system`'s), in
 the `iptsd` SELinux domain. Other PCs skip it at once. Device presets come from
 `/vendor/etc/iptsd/presets`; a `.conf` file dropped in `/data/vendor/iptsd` tunes a device without a new
 build (options in `/vendor/etc/iptsd/iptsd.conf`). iptsd logs to logcat as `iptsd`.

@@ -3,20 +3,27 @@
 # The kernel's IPTS and ITHC drivers hand the raw touch data to user space on a hidraw node; this hands
 # that node to the iptsd service through vendor.iptsd.touchscreen or vendor.iptsd.touchpad, as udev
 # does on Linux (iptsd-check-device decides). The node shows up a few seconds after boot, once the
-# Management Engine answers, so the nodes are checked every 2 seconds for up to a minute, and once more
-# after one is found, for a second device. Other PCs leave at once.
-#   pc-iptsd.sh [SYSFS] [CHECK]   (default /sys and /vendor/bin/iptsd-check-device)
+# Management Engine answers, and again under a NEW name after every suspend (the MEI bus resets and IPTS
+# restarts), so the script keeps running: it drops a node that is gone or no longer touch, and hands
+# over the new one (the service restarts on the property, pc-iptsd.rc). Other PCs leave at once.
+#   pc-iptsd.sh [SYSFS] [CHECK] [SECONDS]   (default /sys, /vendor/bin/iptsd-check-device and 3)
 sysfs=${1:-/sys}
 check=${2:-/vendor/bin/iptsd-check-device}
+interval=${3:-3}
 
 read -r vendor 2>/dev/null < "$sysfs/class/dmi/id/sys_vendor"
 [ "$vendor" = "Microsoft Corporation" ] || exit 0
 
+is_node() {
+    [ -e "$sysfs/class/hidraw/${1##*/}" ] && "$check" --quiet --type="$2" "$1"
+}
+
 touchscreen=
 touchpad=
-rounds=30
 
-while [ "$rounds" -gt 0 ]; do
+while :; do
+    [ -n "$touchscreen" ] && ! is_node "$touchscreen" touchscreen && touchscreen=
+    [ -n "$touchpad" ] && ! is_node "$touchpad" touchpad && touchpad=
     for entry in "$sysfs"/class/hidraw/hidraw*; do
         [ -e "$entry" ] || continue
         node=/dev/${entry##*/}
@@ -24,15 +31,10 @@ while [ "$rounds" -gt 0 ]; do
         if [ -z "$touchscreen" ] && "$check" --quiet --type=touchscreen "$node"; then
             touchscreen=$node
             setprop vendor.iptsd.touchscreen "$node"
-            [ "$rounds" -gt 2 ] && rounds=2
         elif [ -z "$touchpad" ] && "$check" --quiet --type=touchpad "$node"; then
             touchpad=$node
             setprop vendor.iptsd.touchpad "$node"
-            [ "$rounds" -gt 2 ] && rounds=2
         fi
     done
-    [ -n "$touchscreen" ] && [ -n "$touchpad" ] && exit 0
-    rounds=$((rounds - 1))
-    [ "$rounds" -gt 0 ] && sleep 2
+    sleep "$interval"
 done
-exit 0
