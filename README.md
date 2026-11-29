@@ -414,7 +414,10 @@ device/pc/pc_x86_64/iso/run_vm.sh --res 1366x768 --bios
 ```
 
 The mouse is relative (`usb-mouse`): Android has no class for absolute pointers without
-`BTN_TOUCH`, so QEMU's tablet does nothing. QEMU's virtio-gpu does not come back from suspend:
+`BTN_TOUCH`, so QEMU's tablet does nothing; VMware's VMMouse is the same kind of device, so set
+`vmmouse.present = "FALSE"` in the VM's `.vmx` and VMware hands over a relative USB mouse. On VMware,
+turn on "Accelerate 3D graphics": vmwgfx and Mesa's svga driver show the desktop with the RGBA
+fixes in `kernel/patches/0004`, `0005` and `patches/external/mesa3d/0002`. QEMU's virtio-gpu does not come back from suspend:
 the VM has no S3/S4, and Android keeps the screen on when it finds the CPU's hypervisor flag.
 
 ## ARM apps
