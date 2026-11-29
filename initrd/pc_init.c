@@ -1397,9 +1397,12 @@ static size_t put_centered(char *out, size_t len, unsigned row, unsigned cols, c
 	return n > 0 && (size_t)n < len ? (size_t)n : 0;
 }
 
+/* Dots that grow every second, so a long wait does not look frozen. Same width, so they stay centered. */
+static const char *const WAIT_DOTS[] = { ".   ", "..  ", "... ", "...." };
+
 /* Clears the console and writes the text in its middle, in one write: a driver taking over the screen
  * can leave old text anywhere, and one write leaves nothing time to flicker. */
-static void draw_first_start(int fd, size_t t)
+static void draw_first_start(int fd, size_t t, int tick)
 {
 	struct winsize ws;
 	if (ioctl(fd, TIOCGWINSZ, &ws) || ws.ws_row < 4 || ws.ws_col < 20)
@@ -1408,6 +1411,7 @@ static void draw_first_start(int fd, size_t t)
 	size_t used = (size_t)snprintf(buf, sizeof buf, "\033[?25l\033[2J");
 	used += put_centered(buf + used, sizeof buf - used, ws.ws_row / 2, ws.ws_col, FIRST_START_TEXTS[t].title);
 	used += put_centered(buf + used, sizeof buf - used, ws.ws_row / 2 + 2, ws.ws_col, FIRST_START_TEXTS[t].note);
+	used += put_centered(buf + used, sizeof buf - used, ws.ws_row / 2 + 4, ws.ws_col, WAIT_DOTS[tick % 4]);
 	if (write(fd, buf, used) < 0)
 		say("first start text: %s", strerror(errno));
 }
@@ -1417,7 +1421,7 @@ static void draw_first_start(int fd, size_t t)
 static void keep_first_start(int fd, size_t t)
 {
 	for (int i = 0; i < FIRST_START_MAX_SECONDS && !has_surfaceflinger(); i++) {
-		draw_first_start(fd, t);
+		draw_first_start(fd, t, i);
 		sleep(1);
 	}
 	if (ioctl(fd, KDSETMODE, KD_GRAPHICS))
@@ -1438,7 +1442,7 @@ static void show_first_start(int quiet)
 	/* Kernel messages would scroll the text away; the debug entries (no quiet) keep them. */
 	if (quiet)
 		write_text(PRINTK, "1");
-	draw_first_start(fd, t);
+	draw_first_start(fd, t, 0);
 	if (fork() == 0) {
 		keep_first_start(fd, t);
 		_exit(0);

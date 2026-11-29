@@ -249,6 +249,22 @@ private platform domains that vendor policy cannot name, so anything they need b
 example the GPU render node when a VM uses a GPU backend other than `2d`) goes into system_ext private
 policy (`SYSTEM_EXT_PRIVATE_SEPOLICY_DIRS`).
 
+## First start message
+
+A first start (new user data, the live ISO, or the first boot after an update) is black for a long while: the
+system unpacks the compressed APEXes (`apexd`, awaited at `post-fs-data` in `init.rc`) and compiles ART before
+SurfaceFlinger runs and the boot log starts. `pc-init` covers that gap from the initrd, before Android's init:
+after the data is mounted it writes "Preparing the system" and "The first start takes a few minutes." (the
+update's language after an update, English otherwise) and a row of dots that grows every second on `/dev/tty0`,
+with the cursor hidden. The text is drawn again every second, because the graphics driver taking over the
+screen can resize the console and wipe it. With `quiet` the kernel's messages stay off the console meanwhile.
+Once SurfaceFlinger runs the console goes to graphics mode and the boot log takes over. It is text on purpose:
+a framebuffer picture would vanish when the graphics driver (a module) replaces the firmware's screen, and the
+kernel has no fbdev node.
+
+Not covered: the seconds before it (GRUB loading the kernel and initrd, finding the install folder and
+mounting the system). The update screen has its own picture.
+
 ## Boot log
 
 The boot animation is a terminal showing the live log (`logcat -b all`: kernel, main, system, events),
