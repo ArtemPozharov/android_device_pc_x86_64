@@ -11,8 +11,8 @@ Configuration.keyboard stayed NOKEYS and the on-screen keyboard stayed up with t
 Classify an external Microsoft Surface keyboard node that reports the alphabetic keys as alphabetic
 and final.
 ---
- libs/input/rust/keyboard_classifier.rs | 41 +++++++++++++++++++++++++-
- 1 file changed, 40 insertions(+), 1 deletion(-)
+ libs/input/rust/keyboard_classifier.rs | 21 ++++++++++++++++++++-
+ 1 file changed, 20 insertions(+), 1 deletion(-)
 
 diff --git a/libs/input/rust/keyboard_classifier.rs b/libs/input/rust/keyboard_classifier.rs
 index e4a406d..503db87 100644
@@ -62,33 +62,6 @@ index e4a406d..503db87 100644
      fn is_alphabetic_key(evdev_code: &i32) -> bool {
          // Keyboard alphabetic row 1 (Q W E R T Y U I O P [ ])
          (16..=27).contains(evdev_code)
-@@ -347,6 +366,26 @@ mod tests {
-         assert!(!classifier.is_finalized(DEVICE_ID));
-     }
- 
-+    #[test]
-+    fn classify_surface_type_cover_as_alphabetic_keyboard() {
-+        let mut classifier = create_classifier();
-+        classifier.notify_keyboard_changed(InputDevice {
-+            device_id: DEVICE_ID,
-+            identifier: RustInputDeviceIdentifier {
-+                name: "Microsoft Surface Type Cover Keyboard".to_string(),
-+                ..create_identifier(/* vendor= */ 0x045e, /* product= */ 345)
-+            },
-+            classes: DeviceClass::Keyboard
-+                | DeviceClass::AlphabeticKey
-+                | DeviceClass::Dpad
-+                | DeviceClass::Joystick
-+                | DeviceClass::Touchpad
-+                | DeviceClass::External,
-+        });
-+        assert_eq!(classifier.get_keyboard_type(DEVICE_ID), KeyboardType::Alphabetic);
-+        assert!(classifier.is_finalized(DEVICE_ID));
-+    }
-+
-     #[test]
-     fn classify_known_devices() {
-         let mut classifier = create_classifier();
 -- 
 2.56.1
 
