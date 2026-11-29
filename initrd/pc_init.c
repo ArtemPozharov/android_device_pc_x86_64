@@ -1295,6 +1295,51 @@ static int mount_data(const struct options *o, struct plan *p)
 	return mount_kind(p->data_kind, p->root, p->data, ANDROID_ROOT "/data", MS_NOSUID | MS_NODEV | MS_NOATIME);
 }
 
+/* ---- APEXes decompressed for another system --------------------------------------------- */
+
+/* The system ships most APEXes compressed, and the first boot decompresses them into
+ * /data/apex/decompressed. Every build has the same APEX versions, so once the system changed (an
+ * update, or the installer replacing it) apexd took the old system's files for the new one, refused
+ * them and asked for a reboot that never came: "Starting Android" on every boot (an HP 255 G10).
+ * The build they came from is noted in /data; when the running system is another build they go, and
+ * apexd decompresses the new system's. */
+#define DECOMPRESSED_APEXES ANDROID_ROOT "/data/apex/decompressed"
+#define DECOMPRESSED_BUILD ANDROID_ROOT "/data/.pc-apex-build"
+#define BUILD_DATE_KEY "\nro.build.date.utc="
+
+static void read_system_build(char *out, size_t len)
+{
+	static char props[65536];
+	read_file(ANDROID_ROOT "/system/build.prop", props, sizeof props);
+	const char *value = strstr(props, BUILD_DATE_KEY);
+	out[0] = 0;
+	if (!value)
+		return;
+	value += strlen(BUILD_DATE_KEY);
+	size_t n = strcspn(value, "\n");
+	snprintf(out, len, "%.*s", (int)(n < len ? n : len - 1), value);
+}
+
+static void drop_stale_decompressed_apexes(void)
+{
+	char running[32], noted[32];
+	read_system_build(running, sizeof running);
+	if (!running[0])
+		return;
+	read_file(DECOMPRESSED_BUILD, noted, sizeof noted);
+	if (!strcmp(running, noted))
+		return;
+	if (remove_tree(DECOMPRESSED_APEXES))
+		say("cannot remove %s: %s", DECOMPRESSED_APEXES, strerror(errno));
+	else if (noted[0])
+		say("system build %s replaced %s: decompressed APEXes removed", running, noted);
+	int fd = open(DECOMPRESSED_BUILD, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+	if (fd < 0 || write(fd, running, strlen(running)) < 0)
+		say("cannot write %s: %s", DECOMPRESSED_BUILD, strerror(errno));
+	if (fd >= 0)
+		close(fd);
+}
+
 /* ---- the first start's message ------------------------------------------------------------ */
 
 /* A system's first start (no package list yet: new user data, the live ISO, or the first boot of an update)
@@ -1536,6 +1581,7 @@ static int stage1(void)
 		halt_with("cannot mount the system");
 	if (mount_data(&o, &p))
 		halt_with("cannot mount the user data");
+	drop_stale_decompressed_apexes();
 	if (mount_kind(p.metadata_kind, p.root, p.metadata, ANDROID_ROOT "/metadata", MS_NOSUID | MS_NODEV | MS_NOATIME))
 		say("cannot mount /metadata");
 	keep_live_logs(&p);
