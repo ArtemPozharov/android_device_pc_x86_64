@@ -400,6 +400,19 @@ separated, empty without EPP or platform profile), `vendor.pc.power.charge_limit
 be set) and `vendor.pc.power.charge_limit_fixed` (the fixed cap, when that is all there is). SELinux:
 `pc_power_settings_prop` (system_ext public, set by `system_app`) and `vendor_pc_power_prop` (vendor).
 
+## Single bar
+
+Settings > System > Single bar (`Settings.Secure` `pc_single_bar`, 0 when unset) puts the PC's two bars
+in one. The top status bar goes away (its window has no top inset) and the taskbar holds everything:
+the 3 navigation buttons at the left end (Launcher3's `TaskbarNavLayoutter`) and, at the right end,
+SystemUI's desktop status bar contents: activity and media chips, notifications, clipboard, status icons
+and, last, the clock and date. That is a small SystemUI window at the bottom right, as tall as
+`taskbar_frame_height`, over the taskbar. The shade (notifications and quick settings) opens anchored at
+the bottom right, and the calendar and media popups open above the bar. Off, nothing changes.
+
+SystemUI and the taskbar read the setting when they start. On a change SystemUI ends its process (the
+system starts it again) and the taskbar is recreated, so the switch is live after a moment.
+
 ## To do
 
 Not started, in rough order:
