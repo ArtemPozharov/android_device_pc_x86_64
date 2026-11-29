@@ -66,8 +66,10 @@ BIOS_HYBRID_MBR = BIOS_GRUB_LIB / 'boot_hybrid.img'
 SPARSE_MAGIC = bytes.fromhex('3aff26ed')
 
 # Arguments every boot needs; androidboot.selinux=permissive until the vendor policy is complete.
+# printk.devkmsg=on: init and apexd log to the kernel before logd runs, and the rate limit dropped the
+# lines that said why a boot stopped.
 BASE_CMDLINE = ('androidboot.hardware=pc androidboot.selinux=permissive firmware_class.path=/vendor/firmware '
-                'console=tty0 loglevel=4')
+                'console=tty0 loglevel=4 printk.devkmsg=on')
 
 # (title, extra kernel arguments)
 # pc.id=live: pc-init only accepts a folder holding install-live.id, so an installed system on the same
