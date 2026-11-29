@@ -1,0 +1,3 @@
+# AIDL mapper registered by our gralloc (hardware/.../mapper.minigbm_gbm_mesa). It had no label,
+# so it fell into default_android_service.
+type pc_mapper_service, vendor_service, service_manager_type;
