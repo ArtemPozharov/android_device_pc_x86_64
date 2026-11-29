@@ -132,6 +132,10 @@ PRODUCT_VENDOR_PROPERTIES += sys.use_memfd=true
 
 # Brightness: the display's backlight (lights/).
 PRODUCT_PACKAGES += android.hardware.lights-service.pc
+# Sensors from the kernel's IIO devices (sensors/): the accelerometer turns the screen with
+# Auto-rotate on tablets and convertibles, the light sensor feeds adaptive brightness. A PC without
+# them lists no sensors, as before.
+PRODUCT_PACKAGES += android.hardware.sensors-service.pc
 
 # Power (power/): profiles, device power saving on battery and the charge limit, our IPower. It
 # replaces AOSP's example APEX (com.android.hardware.power), whose IPower did nothing and whose

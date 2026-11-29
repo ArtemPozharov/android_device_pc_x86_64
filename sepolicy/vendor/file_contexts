@@ -27,3 +27,6 @@
 /(vendor|system/vendor)/bin/iptsd u:object_r:iptsd_exec:s0
 /(vendor|system/vendor)/bin/iptsd-check-device u:object_r:iptsd_exec:s0
 /data/vendor/iptsd(/.*)? u:object_r:iptsd_data_file:s0
+
+# Sensors HAL (sensors/).
+/(vendor|system/vendor)/bin/hw/android\.hardware\.sensors-service\.pc u:object_r:hal_sensors_pc_exec:s0
