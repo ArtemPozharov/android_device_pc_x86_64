@@ -20,3 +20,6 @@ vendor.pc.power.pl2_firmware u:object_r:vendor_pc_power_prop:s0 exact int
 # Set by pc-iptsd.sh (touch/): the IPTS touch screen's and touch pad's hidraw node; each starts an iptsd.
 vendor.iptsd.touchscreen u:object_r:vendor_iptsd_prop:s0 exact string
 vendor.iptsd.touchpad u:object_r:vendor_iptsd_prop:s0 exact string
+
+# Set by pc-audio.sh (rootdir/): the capture PCM of the built-in microphone, read by the audio HAL.
+vendor.audio.mic.alsa u:object_r:vendor_pc_audio_prop:s0 exact string

@@ -316,6 +316,12 @@ for IPU3, and it changes ACPI device enumeration on every PC).
 Marvell Wi-Fi (`mwifiex`: every Surface Pro 3 to 7, Surface Book, Surface Laptop 1 and 2) names its
 interface `wlan0` here, not `mlan0` (`kernel/patches/`): Android's Wi-Fi only uses `wlan0`.
 
+The Surface Pro 7's built-in microphones are DMICs behind the DSP, and its NHLT table is empty, so the kernel
+would leave the audio controller to legacy HDA (no microphone). A kernel patch (`kernel/patches/`) picks SOF
+for it by DMI and sets two DMICs. `rootdir/pc-audio.sh` then finds the card's `DMIC` capture PCM and sets
+`vendor.audio.mic.alsa` (`CARD_0_DEV_6`); the audio HAL patch in `patches/hardware/interfaces` opens that PCM
+for the built-in microphone (any SOF card gets it), instead of the headset's on device 0.
+
 ### Touch screen and pen (iptsd)
 
 On the Surface Pro 4 to 7 and Surface Book 1 to 3 (IPTS) and later models with ITHC, the kernel only

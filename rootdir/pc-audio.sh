@@ -77,6 +77,19 @@ probe_again() {
     [ -n "$again" ] && log "probed again:$again" && wait_for_cards
 }
 
+# On a card with a DSP (SOF) the built-in microphones are their own capture PCM, named DMIC, and not the
+# headset's on device 0 that the audio HAL opens by default: hand the HAL that PCM
+# (vendor.audio.mic.alsa, read each time a stream opens).
+publish_mic() {
+    pcm=$(grep -l '^id: DMIC$' /proc/asound/card0/pcm*c/info 2>/dev/null | head -n 1)
+    [ -n "$pcm" ] || return 0
+    device=${pcm%c/info}
+    device=${device##*/pcm}
+    mic="CARD_0_DEV_$device"
+    setprop vendor.audio.mic.alsa "$mic"
+    log "built-in microphone on $mic"
+}
+
 wait_for_cards
 probe_again
 card=$(find_analog)
@@ -88,5 +101,6 @@ if [ "$card" != 0 ]; then
     # The HAL keeps a card it failed to open: start it again (audioserver follows).
     [ "$(getprop init.svc.vendor.audio-hal-aidl)" = running ] && setprop ctl.restart vendor.audio-hal-aidl
 fi
+publish_mic
 log "card 0 is $(cat /proc/asound/card0/id): $(/vendor/bin/pc-mixer 0 | tr '\n' ' ')"
 exit 0
