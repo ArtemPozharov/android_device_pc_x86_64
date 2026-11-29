@@ -7,8 +7,25 @@ dir=${1:-/metadata/pc-logs}
 mkdir -p "$dir"
 read -r this_boot < /proc/sys/kernel/random/boot_id
 read -r logged_boot < "$dir/boot-1/boot_id" 2>/dev/null
-[ "$this_boot" = "$logged_boot" ] && exit 0
-rm -rf "$dir/boot-3"
-[ -d "$dir/boot-2" ] && mv "$dir/boot-2" "$dir/boot-3"
-[ -d "$dir/boot-1" ] && mv "$dir/boot-1" "$dir/boot-2"
-mkdir -p "$dir/boot-1"
+
+rotate() {
+	[ "$this_boot" = "$logged_boot" ] && return 0
+	rm -rf "$dir/boot-3"
+	[ -d "$dir/boot-2" ] && mv "$dir/boot-2" "$dir/boot-3"
+	[ -d "$dir/boot-1" ] && mv "$dir/boot-1" "$dir/boot-2"
+	mkdir -p "$dir/boot-1"
+}
+
+# A kernel panic leaves its last kernel messages in UEFI variables (efi_pstore), which show up in
+# /sys/fs/pstore on the next boot. They go to the boot that crashed (boot-2/pstore) and are deleted,
+# which frees the variables: nothing else on Android clears them, and the firmware's space is small.
+save_pstore() {
+	ls /sys/fs/pstore/* >/dev/null 2>&1 || return 0
+	crashed="$dir/boot-2"
+	[ -d "$crashed" ] || crashed="$dir/boot-1"
+	mkdir -p "$crashed/pstore"
+	cp /sys/fs/pstore/* "$crashed/pstore/" && rm -f /sys/fs/pstore/*
+}
+
+rotate
+save_pstore

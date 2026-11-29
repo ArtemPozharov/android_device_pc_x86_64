@@ -189,6 +189,8 @@ its password and then shows up in `MokListRT`.
     system.old.img    previous system after an update (or system.old/)
     data.img          or userdata/ (created on first boot)
     install-<id>.id   written by the installer; GRUB and pc-init find the folder by it
+    metadata/pc-logs/ logs of the last three boots: boot-1 is the latest (kernel.txt, logcat.txt);
+                      after a kernel panic, the crashed boot's pstore/ holds its last kernel messages
 ```
 
 On UEFI the installer puts shim, MokManager and GRUB in `EFI/LineageOS/` on the ESP (`shimx64.efi`,
