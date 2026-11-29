@@ -169,6 +169,27 @@ PRODUCT_PACKAGES += \
 PRODUCT_VENDOR_PROPERTIES += \
     wifi.interface=wlan0 \
     wifi.direct.interface=p2p-dev-wlan0
+# Bluetooth starts only the profiles a device turns on: with none set it ran GATT and hearing aids
+# only, so headphones paired but never played (no A2DP or HFP) and keyboards and mice never connected
+# (no HID host). A PC's profiles; LE Audio stays off, as no controller here does it reliably. Class of
+# device: a laptop computer with networking, capturing, object transfer and audio.
+PRODUCT_VENDOR_PROPERTIES += \
+    bluetooth.device.class_of_device=58,1,12 \
+    bluetooth.profile.a2dp.source.enabled=true \
+    bluetooth.profile.avrcp.target.enabled=true \
+    bluetooth.profile.hfp.ag.enabled=true \
+    bluetooth.profile.hid.host.enabled=true \
+    bluetooth.profile.gatt.enabled=true \
+    bluetooth.profile.opp.enabled=true \
+    bluetooth.profile.pan.panu.enabled=true \
+    bluetooth.profile.pan.nap.enabled=true \
+    bluetooth.profile.bap.broadcast.assist.enabled=false \
+    bluetooth.profile.bap.unicast.client.enabled=false \
+    bluetooth.profile.bas.client.enabled=false \
+    bluetooth.profile.ccp.server.enabled=false \
+    bluetooth.profile.csip.set_coordinator.enabled=false \
+    bluetooth.profile.hap.client.enabled=false \
+    bluetooth.profile.vcp.controller.enabled=false
 PRODUCT_COPY_FILES += \
     device/pc/pc_x86_64/wifi/wpa_supplicant.conf:$(TARGET_COPY_OUT_VENDOR)/etc/wifi/wpa_supplicant.conf \
     frameworks/native/data/etc/android.hardware.wifi.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.wifi.xml \
