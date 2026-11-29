@@ -28,6 +28,7 @@ resume_wifi() {
     sleep 2
     setprop ctl.stop wpa_supplicant
     sleep 1
+    pid=$(pidof wpa_supplicant) && kill $pid && sleep 1
     rm -f /data/vendor/wifi/wpa/sockets/*
     /system/bin/cmd wifi set-wifi-enabled enabled
 }
