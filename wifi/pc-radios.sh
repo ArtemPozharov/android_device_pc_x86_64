@@ -17,10 +17,19 @@ read_wlan_block() {
     echo 0
 }
 
+# The try made while the radio was blocked leaves wlan0 added in wpa_supplicant ("ctrl_iface exists and
+# seems to be in use"), and every later try fails on it: Wi-Fi starts over with a new supplicant.
 resume_wifi() {
     case "$(/system/bin/settings get global wifi_on)" in
-        1|2) /system/bin/cmd wifi set-wifi-enabled enabled ;;
+        1|2) ;;
+        *) return ;;
     esac
+    /system/bin/cmd wifi set-wifi-enabled disabled
+    sleep 2
+    setprop ctl.stop wpa_supplicant
+    sleep 1
+    rm -f /data/vendor/wifi/wpa/sockets/*
+    /system/bin/cmd wifi set-wifi-enabled enabled
 }
 
 previous=$(read_wlan_block 2>/dev/null)
