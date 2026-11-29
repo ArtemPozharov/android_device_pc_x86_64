@@ -9,14 +9,18 @@ an existing partition and booted through GRUB, in the spirit of Android-x86 and 
 |---|---|
 | Product, board, lunch | builds (`system.img`, live ISO) |
 | Kernel | upstream 7.2 with Fedora's config + Android requirements, built with AOSP clang |
-| Graphics | Mesa (radeonsi, iris, crocus, r600, nouveau, virgl, svga, softpipe; RADV, ANV, venus), minigbm on Mesa's GBM, drm_hwcomposer — virgl checked in QEMU/KVM (`virtio-vga-gl`); VMware and VirtualBox need their SVGA with 3D acceleration on (VirtualBox: VMSVGA) |
-| Boot | `pc-init` initrd (folder install, live ISO) — the live ISO boots to the desktop in QEMU/KVM; UEFI Secure Boot through shim + MOK checked in QEMU (shim, GRUB, signed kernel) |
-| HALs | AOSP software HALs, AIDL audio over ALSA, Wi-Fi (nl80211), Bluetooth, USB cameras — they start in QEMU; on real hardware not yet |
+| Graphics | Mesa (radeonsi, iris, crocus, r600, nouveau, virgl, svga, softpipe; RADV, ANV, venus), minigbm on Mesa's GBM, drm_hwcomposer; virgl checked in QEMU/KVM (`virtio-vga-gl`); VMware and VirtualBox need their SVGA with 3D acceleration on (VirtualBox: VMSVGA) |
+| Boot | `pc-init` initrd (folder install, live ISO); the live ISO boots to the desktop in QEMU/KVM; UEFI Secure Boot through shim + MOK checked in QEMU (shim, GRUB, signed kernel) |
+| HALs | AOSP software HALs, AIDL audio over ALSA, Wi-Fi (nl80211), Bluetooth with the profiles of a PC, USB cameras, IIO sensors (accelerometer, light), our Power HAL. They start in QEMU; real hardware is tested one PC at a time (Dell, HP, Surface and others) |
 | Installer | `PcInstaller` app + `pc-installd` root service ([packages/apps/PcInstaller](https://github.com/mateusseiboth/android_packages_apps_PcInstaller)), UEFI and BIOS, install, update (also from a USB drive on an installed system) and removal; GRUB's BIOS boot sector checked in QEMU, Android not yet booted |
-| Desktop UI | [vendor/pc/ui](https://github.com/mateusseiboth/android_vendor_pc_ui) + `pc` branches of frameworks/base and Launcher3 — runs in QEMU/KVM (screenshots below) |
-| Linux terminal | AVF (`com.android.virt`, crosvm, Terminal app) on KVM, non-protected VMs — built, not yet run (needs a PC, not a VM) |
-| Boot log | `pc-bootlog`: the live log as a terminal instead of the boot animation — runs in QEMU/KVM |
-| Power | our Power HAL (`power/`): profiles, device power saving on battery, charge limit, turbo, idle states, power limits, fan curves |
+| Desktop UI | [vendor/pc/ui](https://github.com/mateusseiboth/android_vendor_pc_ui) + `pc` branches of frameworks/base and Launcher3; runs in QEMU/KVM (screenshots below) |
+| Linux terminal | **Terminal** runs Linux containers (Debian, Ubuntu, Fedora, Arch...) through the root service `pc-containerd`, with an Android shell; Linux apps open as windows through PcWayland |
+| ARM apps | libndk_translation (Berberis) from a local-only vendor folder, arm64 only |
+| Google services | microG by default; a Google apps edition for builders who bring the files themselves |
+| Surface | linux-surface kernel patches, touch screen and pen (iptsd), sensors, Type Cover keyboard, Pro 7 microphones |
+| Updates | **System updates** applies one-file updates and patches to an installed system ([docs/UPDATES.md](docs/UPDATES.md)) |
+| Boot log | `pc-bootlog`: the live log as a terminal instead of the boot animation; runs in QEMU/KVM. Logs of the last boots and kernel panics are kept in the install folder |
+| Power | our Power HAL (`power/`): profiles, device power saving on battery, charge limit, turbo, idle states, power limits (PL1/PL2), fan curves; touchpads and wired network cards do not wake the PC; lid and power button behaviors |
 
 ## Sources
 
@@ -38,8 +42,9 @@ Intel graphics from Mesa 26.1.2 (garbled text and images on Mesa 26.1,
 [mesa#15435](https://gitlab.freedesktop.org/mesa/mesa/-/issues/15435)), a Bluetooth stack fix that
 lets old controllers without Low Energy (Bluetooth 2.1/3.0, such as the Atheros AR3011) turn on with
 Classic only, instead of crashing the Bluetooth process in a loop, Mesa svga's RGBA and RGBX window
-buffers for VMware, and a fix to the default Bluetooth HAL, which spun on short rfkill reads at full CPU
-and flooded logcat (Realtek RTL8852BU).
+buffers for VMware, a fix to the default Bluetooth HAL, which spun on short rfkill reads at full CPU
+and flooded logcat (Realtek RTL8852BU), the audio HAL opening the built-in microphone's PCM on SOF cards
+(Surface Pro 7), and inputflinger counting a Surface Type Cover as an alphabetic keyboard.
 
 Forks: [minigbm](https://github.com/mateusseiboth/android_external_minigbm) keeps GloDroid's sources
 (from android-generic) with Android 17's build files plus AIDL/stable-C `gbm_mesa` variants;
@@ -57,14 +62,14 @@ two that live outside the Android tree).
 | --- | --- |
 | [PcInstaller](https://github.com/mateusseiboth/android_packages_apps_PcInstaller) | Installs the system from the live USB stick, and once installed it is **System updates**: updates and patches, from a file or online. |
 | [PcFiles](https://github.com/mateusseiboth/android_packages_apps_PcFiles) | **Files**, the file manager (it replaces the stock Files app; partitions mounted by Disks show there too). |
-| [PcTerminal](https://github.com/mateusseiboth/android_packages_apps_PcTerminal) | **Terminal** and Linux containers (Debian, Ubuntu, Fedora, Arch...), with its root service pc-containerd. |
+| [PcTerminal](https://github.com/mateusseiboth/android_packages_apps_PcTerminal) | **Terminal** and Linux containers (Debian, Ubuntu, Fedora, Arch...), with its root service pc-containerd; also an Android shell (`adb shell`-like, then `su`), and Android's external drives under `/media` in the containers. |
 | [PcWayland](https://github.com/mateusseiboth/android_packages_apps_PcWayland) | Runs Linux apps as windows of their own (Wayland and X11 with GPU acceleration, sound). |
 | [PcPrint](https://github.com/mateusseiboth/android_packages_apps_PcPrint) | **Printers and scanners**: prints to network and USB printers without drivers, scans with eSCL scanners. |
 | [PcDisks](https://github.com/mateusseiboth/android_packages_apps_PcDisks) | **Disks**: partitions, mounting, formatting, labels and disk health. |
 | [PcRemote](https://github.com/mateusseiboth/android_packages_apps_PcRemote) | **Remote desktop**: lets another computer connect to this one by RDP, switched on in Settings. |
 | [PcClipboard](https://github.com/mateusseiboth/android_packages_apps_PcClipboard) | Clipboard history: texts, images and links copied recently, one click away in the status bar. |
-| [PcTaskManager](https://github.com/mateusseiboth/android_packages_apps_PcTaskManager) | **Task manager**: what is running, how much CPU and memory it uses, and a way to end an app. |
-| [PcDiagnostics](https://github.com/mateusseiboth/android_packages_apps_PcDiagnostics) | **Diagnostics**: live CPU, memory, storage, battery and network readings, and testers for the keyboard, touchpad, speakers, microphone and more. |
+| [PcTaskManager](https://github.com/mateusseiboth/android_packages_apps_PcTaskManager) | **Task manager**: what is running, how much CPU and memory it uses, a way to end an app, and the wakelocks that keep the PC awake. |
+| [PcDiagnostics](https://github.com/mateusseiboth/android_packages_apps_PcDiagnostics) | **Diagnostics**: live CPU, memory, storage, GPU (Intel and AMD), CPU idle states, battery (power and temperature) and network readings, and testers for the keyboard, touchpad, speakers, microphone, camera and more. |
 | [PcTextEditor](https://github.com/mateusseiboth/android_packages_apps_PcTextEditor) | **Text editor** for plain text files. |
 | [PcViewer](https://github.com/mateusseiboth/android_packages_apps_PcViewer) | **Viewer**, the default app for images, SVG, PDFs, text, audio and video. |
 | [PcClocks](https://github.com/mateusseiboth/android_packages_apps_PcClocks) | Lock screen clock styles for the style picker. |
@@ -81,15 +86,15 @@ two that live outside the Android tree).
 
 | Project | What it is |
 | --- | --- |
-| [frameworks/base](https://github.com/mateusseiboth/android_frameworks_base) | The desktop: status bar, notifications, windows, task bar (SystemUI and WM Shell). |
-| [Launcher3](https://github.com/mateusseiboth/android_packages_apps_Launcher3) | The desktop, app list and task bar. |
+| [frameworks/base](https://github.com/mateusseiboth/android_frameworks_base) | The desktop: status bar with media chip (title, previous, play, next, close), clipboard button, notification cards, windows, task bar, Single bar, lid and power button behavior (SystemUI, WM Shell and the window manager). |
+| [Launcher3](https://github.com/mateusseiboth/android_packages_apps_Launcher3) | The desktop (icons, files and apps dropped on it, Linux apps), app list and task bar. |
 | [vendor/pc/ui](https://github.com/mateusseiboth/android_vendor_pc_ui) | The desktop's overlays and feature flags. |
-| [Settings](https://github.com/mateusseiboth/android_packages_apps_Settings) | Settings for a computer (monitors, battery only when there is one, remote desktop). |
+| [Settings](https://github.com/mateusseiboth/android_packages_apps_Settings) | Settings for a computer: monitors, battery only when there is one, remote desktop, Power (profile, turbo, idle states, power limits, fan curve, power button) and Single bar. |
 | [SetupWizard](https://github.com/mateusseiboth/android_packages_apps_SetupWizard) | The first-boot setup. |
 | [frameworks/native](https://github.com/mateusseiboth/android_frameworks_native) | SurfaceFlinger with two screens: the built-in one paces the frames. |
 | [Connectivity](https://github.com/mateusseiboth/android_packages_modules_Connectivity) | Local network access for the Linux containers. |
-| [drm_hwcomposer](https://github.com/mateusseiboth/android_external_drm_hwcomposer) | Screen output on any GPU (opens every DRM card, smooth on two monitors). |
-| [minigbm](https://github.com/mateusseiboth/android_external_minigbm) | Graphics buffers for every GPU through Mesa (gbm_mesa). |
+| [drm_hwcomposer](https://github.com/mateusseiboth/android_external_drm_hwcomposer) | Screen output on any GPU (opens every DRM card, smooth on two monitors, modesets only when needed). |
+| [minigbm](https://github.com/mateusseiboth/android_external_minigbm) | Graphics buffers for every GPU through Mesa (gbm_mesa), with Android 17's AIDL allocator and aligned NV12 and YV12 strides for cameras and decoders. |
 | [aospext](https://github.com/mateusseiboth/android_glodroid_aospext) | Builds Mesa inside the Android build. |
 | [adb](https://github.com/mateusseiboth/android_packages_modules_adb) | adb root for the signed-in user. |
 | [logging](https://github.com/mateusseiboth/android_system_logging) | System apps read the logs without a consent dialog. |
@@ -181,6 +186,14 @@ SeaBIOS boots it from the DVD and the stick. Also checked by hand in QEMU: GRUB 
 ("bad shim signature"), and a key queued by pc-installd's MokNew/MokAuth code is enrolled by MokManager after
 its password and then shows up in `MokListRT`.
 
+## Updates and patches
+
+An installed system updates from the **System updates** app: a whole update (kernel, initrd and system) or a
+small patch for one build, as one signed file, from a file or online. `iso/make_update.py` builds them;
+`pc-init` applies a staged update (showing an update screen) and lays patches over the system. The update
+keeps the previous system behind the GRUB entry "previous system". The format is in
+[docs/UPDATES.md](docs/UPDATES.md).
+
 ## Layout of an install
 
 ```
@@ -191,8 +204,11 @@ its password and then shows up in `MokListRT`.
     system.old.img    previous system after an update (or system.old/)
     data.img          or userdata/ (created on first boot)
     install-<id>.id   written by the installer; GRUB and pc-init find the folder by it
+    addons/           add-on images laid over the system (see Google services)
+    patches/          patch images for one build, written by System updates
     metadata/pc-logs/ logs of the last three boots: boot-1 is the latest (kernel.txt, logcat.txt);
                       after a kernel panic, the crashed boot's pstore/ holds its last kernel messages
+                      (efi_pstore is on; the next boot copies it and frees the firmware's variables)
 ```
 
 On UEFI the installer puts shim, MokManager and GRUB in `EFI/LineageOS/` on the ESP (`shimx64.efi`,
@@ -206,7 +222,7 @@ Kernel command line: `pc.src=<folder>` (default `lineage`), `pc.live=1` (data in
 `pc.persist=1` with `pc.live=1` (data in `LineageOS/userdata.img` on the stick, see below),
 `pc.previous=1` (boot the previous system), `pc.id=<id>` (only a folder holding `install-<id>.id`; the
 live ISO uses `pc.id=live`, so a USB stick and an installed system never boot each other), plus `androidboot.hardware=pc` and
-`firmware_class.path=/vendor/firmware`. The system image or folder must live on a Linux file system
+`firmware_class.path=/vendor/firmware`, `printk.devkmsg=on` (init and apexd lines are not rate limited). The system image or folder must live on a Linux file system
 (ext4, f2fs, btrfs) when extracted; on NTFS/exFAT use `system.img` and `data.img`.
 
 ### Persistent live USB
@@ -221,33 +237,32 @@ image (iso9660, DD mode) has no writable partition: that boot keeps the data in 
 
 ## Linux terminal
 
-The Terminal app runs a Debian VM through the Android Virtualization Framework, as on Googlebook. A PC has
-no pKVM, so only non-protected VMs run, on the kernel's KVM.
+**Terminal** ([PcTerminal](https://github.com/mateusseiboth/android_packages_apps_PcTerminal)) runs Linux
+containers, in the spirit of distrobox: it installs a distribution from images.linuxcontainers.org and opens
+a shell in it. The root service `pc-containerd` runs each container in its own namespaces and cgroup. Linux
+apps of the containers open as windows of their own through PcWayland (Wayland, and X11 through the
+X11 bundle at `/system_ext/pc-x11`, built from `packages/apps/PcWayland/x11` into `out/pc-x11`).
+The details are in the app's README.
 
-- `device.mk` inherits `packages/modules/Virtualization/build/apex/product_packages.mk`: it sets
-  `PRODUCT_AVF_ENABLED` (the `com.android.virt` APEX with crosvm, virtmgr and, through the release flag
-  `RELEASE_AVF_SUPPORT_CUSTOM_VM_WITH_PARAVIRTUALIZED_DEVICES`, `VmTerminalApp`) and installs the
-  `android.software.virtualization_framework` feature. Remote attestation is off
-  (`PRODUCT_AVF_REMOTE_ATTESTATION_DISABLED`): it needs protected VMs.
-- The kernel has KVM (Intel and AMD), vhost-vsock, AF_VSOCK, TUN and the bridge built in (`kernel/pc.config`).
-- `terminal/pc-hypervisor.sh` runs at `post-fs`: when the kernel registered the kvm device (VT-x/AMD-V
-  enabled in the firmware) it sets `vendor.pc.kvm`, and `init.pc.rc` then sets
-  `ro.boot.hypervisor.vm.supported` and `hypervisor.memory_reclaim.supported` (memory balloon).
-  `ro.boot.hypervisor.protected_vm.supported` is always false. A value given on the kernel command line
-  (`androidboot.hypervisor.vm.supported=0`) wins.
-- `terminal/pc-terminal-default-permissions.xml` grants the terminal local network access and
-  notifications up front.
-- Turn it on in Settings > System > Developer options > Linux development environment. Settings offers it
-  only with VMs supported, at least 4 GB of RAM and 16 GB of storage.
-- On first start the app downloads the Debian image (`images.tar.gz`) from Google's servers
-  (`https://dl.google.com/android/ferrochrome/<version>/x86_64/`). On a userdebug build a local
-  `/sdcard/linux/images.tar.gz` is used instead; `packages/modules/Virtualization/build/debian/build.sh`
-  builds one.
+- A container's home is the person's Android storage, and the drives Android sees (USB sticks, SD cards)
+  show under `/media`, also while plugged in.
+- The Terminal also opens an **Android shell** as `adb shell` gives it; `su` takes it to root on a userdebug
+  build.
+- The kernel carries what containers need: namespaces and cgroups, id-mapped mounts on vfat, exFAT, ext4 and
+  ntfs3, System V IPC (Steam, Wine, X11 shared memory), TUN and the bridge, binfmt_misc.
+- `device.mk` installs `PcTerminal`, `pc-containerd` and `PcWayland`, and the build adds their SELinux
+  policy (`BoardConfig.mk`). The Connectivity fork keeps the containers' local network access.
+- The image downloads come from the app, over the network, on the first install of a distribution.
 
-SELinux is permissive. For enforcing, besides the rest of the vendor policy: crosvm and virtmgr are
-private platform domains that vendor policy cannot name, so anything they need beyond AOSP's rules (for
-example the GPU render node when a VM uses a GPU backend other than `2d`) goes into system_ext private
-policy (`SYSTEM_EXT_PRIVATE_SEPOLICY_DIRS`).
+The Android Virtualization Framework is still in the build (`device.mk` inherits
+`packages/modules/Virtualization/build/apex/product_packages.mk`; remote attestation is off, and a PC has no
+pKVM, so only non-protected VMs). `terminal/pc-hypervisor.sh` runs at `post-fs`: when the kernel registered
+the kvm device (VT-x/AMD-V on in the firmware) it sets `vendor.pc.kvm`, and `init.pc.rc` then sets
+`ro.boot.hypervisor.vm.supported` (and the memory balloon property). `terminal/pc-terminal-default-permissions.xml`
+grants the AVF terminal its permissions. Containers do not depend on it.
+
+SELinux is permissive. For enforcing, the services' policy lives in system_ext private policy
+(`SYSTEM_EXT_PRIVATE_SEPOLICY_DIRS`), as crosvm and virtmgr need.
 
 ## First start message
 
@@ -261,6 +276,11 @@ screen can resize the console and wipe it. With `quiet` the kernel's messages st
 Once SurfaceFlinger runs the console goes to graphics mode and the boot log takes over. It is text on purpose:
 a framebuffer picture would vanish when the graphics driver (a module) replaces the firmware's screen, and the
 kernel has no fbdev node.
+
+After the first start, the system's compressed APEXes sit decompressed in `/data/apex/decompressed`. When
+the system build changes (a staged update, the installer, a new `system.img`), `pc-init` notes the build in
+`/data/.pc-apex-build` and removes those files before Android starts, so apexd decompresses the new ones;
+without it a PC stopped at "Starting Android" on every boot after an update.
 
 Not covered: the seconds before it (GRUB loading the kernel and initrd, finding the install folder and
 mounting the system). The update screen has its own picture.
@@ -302,11 +322,19 @@ The model and the drawing (`bootlog_model.*`, `bootlog_render.*`) have no Androi
 `bootlog/test_bootlog.py` builds their gtest suite with the host compiler, using the tree's
 `external/googletest` (outside the tree, set `ANDROID_BUILD_TOP`); in the build it is `pc-bootlog-test`.
 
+## Logs and panics
+
+The logs of the last three boots are in `metadata/pc-logs/boot-N/` of the install folder (`pc-init` writes
+the kernel log from the start, `logcat -b all` follows from `post-fs-data`), readable from the PC's other
+system, so a boot that never reaches the screen is still logged. A kernel panic shows the last kernel
+messages on screen and is kept: `efi_pstore` is on, and the next boot copies `/sys/fs/pstore` to the
+crashed boot's `pstore/` and deletes it. On the live ISO the logs go to a folder on the stick's partition.
+
 ## Debugging a real PC
 
 Most PCs have no serial port, so the GRUB entry **LineageOS (debug: adb over network)** turns adb on over
 TCP 5555 from boot (`androidboot.pc.adb=1`, handled in `rootdir/init.pc.rc`), without opening Settings.
-On an installed system, press `e` on its GRUB entry and add `androidboot.pc.adb=1` to the `linux` line.
+Every installed system's GRUB menu has its own adb entry; otherwise press `e` on an entry and add `androidboot.pc.adb=1` to the `linux` line.
 Then, from another computer on the same network:
 
 ```
@@ -328,6 +356,11 @@ ath10k's board file options. They only act on Surface hardware, and `kernel/pc.c
 they add as modules. Two sets are left out: `secureboot` (its NX revert changes nothing with
 `CONFIG_EFI_DXE_MEM_ATTRIBUTES`, and Android does not hibernate) and `cameras` (there is no camera HAL
 for IPU3, and it changes ACPI device enumeration on every PC).
+
+Surface keyboard covers (Type Cover) are classified as alphabetic keyboards by a patch in
+`patches/frameworks/native`; the kernel's Intel VMD is built in (`CONFIG_VMD`), so the initrd finds an NVMe
+disk behind Intel RST on Surface, Dell and HP laptops. The Go 2 and Go 4 accelerometer and light sensor
+work through the sensors HAL below.
 
 Marvell Wi-Fi (`mwifiex`: every Surface Pro 3 to 7, Surface Book, Surface Laptop 1 and 2) names its
 interface `wlan0` here, not `mlan0` (`kernel/patches/`): Android's Wi-Fi only uses `wlan0`.
@@ -352,10 +385,32 @@ At boot `touch/pc-iptsd.sh` checks whether the PC is a Surface (DMI vendor), the
 `iptsd-check-device` on every hidraw node and sets `vendor.iptsd.touchscreen` (or
 `vendor.iptsd.touchpad`) to the node it finds. It keeps running (every 3 seconds): after a suspend the MEI
 bus resets and IPTS comes back under a new hidraw name, so a node that is gone is dropped and the new one
-is handed over. `touch/pc-iptsd.rc` (re)starts `iptsd-touchscreen` (or `iptsd-touchpad`) on every change, as the `system` user (the hidraw nodes and `/dev/uinput` are `system`'s), in
+is handed over (iptsd follows IPTS after a resume). `touch/pc-iptsd.rc` (re)starts `iptsd-touchscreen` (or `iptsd-touchpad`) on every change, as the `system` user (the hidraw nodes and `/dev/uinput` are `system`'s), in
 the `iptsd` SELinux domain. Other PCs skip it at once. Device presets come from
 `/vendor/etc/iptsd/presets`; a `.conf` file dropped in `/data/vendor/iptsd` tunes a device without a new
 build (options in `/vendor/etc/iptsd/iptsd.conf`). iptsd logs to logcat as `iptsd`.
+
+## Hardware support
+
+- **Sensors** (`sensors/`, `android.hardware.sensors-service.pc`): the kernel's IIO devices, found by their
+  channels. An accelerometer (with the mount matrix) makes Auto-rotate work on tablets and convertibles,
+  and a light sensor feeds adaptive brightness. A PC without them lists no sensors.
+- **Bluetooth**: the stack starts the profiles a PC needs (A2DP source, AVRCP, HFP, HID host, GATT, OPP, PAN);
+  LE Audio is off. Controllers without Low Energy work, and the default HAL no longer spins on short rfkill
+  reads.
+- **Wi-Fi**: nl80211 without a vendor HAL; the framework adds `wlan0` (Marvell's interface is renamed to it).
+  `wifi/pc-radios.sh` turns Wi-Fi back on when a laptop's Wi-Fi key lifts the radio's hard block (Android does
+  not follow rfkill) and restarts the supplicant. `rootdir/pc-drivers.sh` unblocks radios another system left
+  blocked and loads the modules drivers ask for by name (`pc-modprobe.sh`).
+- **Audio**: `pc-audio.sh` makes the first analog card card 0 and raises its levels; HD Audio capture uses a
+  48 kHz stereo profile with the capture unmuted; SOF cards (Surface Pro 7) get their DMIC microphones.
+- **Camera**: USB webcams through the external camera HAL; minigbm aligns NV12 and YV12 strides, and the
+  camera HAL's SELinux policy finds the gralloc allocator and mapper.
+- **Video**: Codec2 through the AIDL HAL (`media.c2.hal.selection=aidl`) and a seccomp addition for Mesa in
+  `media.swcodec`; decoding is in software (see To do). `faketouch` is declared so the Play Store lists apps.
+- **Displays**: `drm_hwcomposer` opens every DRM card; the internal screen paces SurfaceFlinger on two screens.
+- **Wake-ups**: `rootdir/pc-wakeup.sh` stops touchpads and wired network cards from waking a sleeping PC; a
+  closed laptop wakes only from the power button or lid. A closed lid keeps a docked laptop awake.
 
 ## Power
 
@@ -416,6 +471,13 @@ separated, empty without EPP or platform profile), `vendor.pc.power.charge_limit
 be set) and `vendor.pc.power.charge_limit_fixed` (the fixed cap, when that is all there is). SELinux:
 `pc_power_settings_prop` (system_ext public, set by `system_app`) and `vendor_pc_power_prop` (vendor).
 
+## Desktop
+
+On top of the base system, the desktop is made by `vendor/pc/ui` and the `pc` branches of frameworks/base
+and Launcher3: a status bar with a media chip (title, previous, play or pause, next, close), a clipboard
+history button and notification cards at the top end; a taskbar with All Apps panel; a desktop with icons,
+files and apps dropped on it; the power button set in Settings > System > Power (sleep, power menu, shut down).
+
 ## Single bar
 
 Settings > System > Single bar (`Settings.Secure` `pc_single_bar`, 0 when unset) puts the PC's two bars
@@ -442,6 +504,7 @@ Not started, in rough order:
   every battery's power, temperature or cycle count the way Settings and Battery expect.
 - **Panel self refresh state**: i915 reports it only in debugfs, which apps cannot read.
 - **Custom fan curves point by point** (today: the firmware's, quiet or cool).
+- **Linux apps' system tray** and **sound from Steam games** in PcWayland (see its README).
 
 ## Tree
 
@@ -453,14 +516,19 @@ Not started, in rough order:
 | `secureboot/` | `make_keys.sh` (your key pair), `fetch_shim.sh` (Fedora's shim), `secureboot.py` (key and shim lookup, SBAT, layout), `sb_boot_test.py` (QEMU check) |
 | `vulkan/` | `vulkan.pc`: picks the Mesa Vulkan driver from the GPU's DRM driver |
 | `gbm_mesa_wrapper/` | builds minigbm's wrapper around Mesa's GBM |
-| `rootdir/` | `init.pc.rc`, `ueventd.rc` |
-| `terminal/` | Linux terminal: KVM detection (`pc-hypervisor.sh`) and default permissions |
+| `rootdir/` | `init.pc.rc`, `ueventd.rc`, fstab and the boot scripts (`pc-drivers`, `pc-modprobe`, `pc-audio`, `pc-wakeup`, `pc-bootlog`) |
+| `terminal/` | KVM detection (`pc-hypervisor.sh`) and default permissions for the AVF terminal |
+| `sensors/`, `lights/` | the sensors HAL (IIO accelerometer and light sensor) and the backlight HAL |
+| `touch/` | `pc-iptsd`: iptsd for Surface touch screens and pens |
+| `patches/` | fixes for projects we do not fork, applied by `apply.sh` |
+| `addons/` | `make_addon.py`, the add-on zips (no Google services, Google's apps) |
+| `docs/` | `UPDATES.md` (update and patch format) and the screenshots |
 | `bootlog/` | `pc-bootlog`, the boot animation that shows the live log |
 | `power/` | `android.hardware.power-service.pc`, the Power HAL (profiles, battery tuning, charge limit) |
 | `audio/`, `wifi/`, `camera/` | HAL configuration; `wifi/pc-radios.sh` turns Wi-Fi back on when a laptop's Wi-Fi key lifts the radio's hardware block (Android does not follow rfkill) |
 | `sepolicy/` | vendor policy, and system_ext policy in `sepolicy/public` and `sepolicy/private` (SELinux is permissive while it is completed) |
 
-Tests: `python3 -m unittest` in `kernel/`, `initrd/`, `iso/`, `secureboot/`, `vulkan/`, `terminal/` and `bootlog/`; `secureboot/sb_boot_test.py` boots an ISO in QEMU.
+Tests: `python3 -m unittest` in `kernel/`, `initrd/`, `iso/`, `secureboot/`, `vulkan/`, `terminal/`, `bootlog/`, `rootdir/` and `addons/`, and `test_local_manifest.py` at the root; `secureboot/sb_boot_test.py` boots an ISO in QEMU.
 
 ## Trying it in a VM
 
@@ -480,16 +548,19 @@ The mouse is relative (`usb-mouse`): Android has no class for absolute pointers 
 `BTN_TOUCH`, so QEMU's tablet does nothing; VMware's VMMouse is the same kind of device, so set
 `vmmouse.present = "FALSE"` in the VM's `.vmx` and VMware hands over a relative USB mouse. On VMware,
 turn on "Accelerate 3D graphics": vmwgfx and Mesa's svga driver show the desktop with the RGBA
-fixes in `kernel/patches/0004`, `0005` and `patches/external/mesa3d/0002`. QEMU's virtio-gpu does not come back from suspend:
+fixes in `kernel/patches/0004`, `0005` and `patches/external/mesa3d/0002`. VirtualBox needs VMSVGA with 3D acceleration. QEMU's virtio-gpu does not come back from suspend:
 the VM has no S3/S4, and Android keeps the screen on when it finds the CPU's hypervisor flag.
 
 ## ARM apps
 
-Apps that only ship ARM code run through Google's libndk_translation native bridge (arm64 only:
-Android 17 is 64-bit). It is proprietary, so the device tree only inherits
-`vendor/pc-ndk-local/ndk_translation.mk` when that local folder exists; it is made from the Android 17
-emulator image (`system-images;android-37.0;google_apis;x86_64`). ARM executables run through
-binfmt_misc (`CONFIG_BINFMT_MISC=y`).
+Apps that only ship ARM code run through Google's libndk_translation native bridge (Berberis; arm64 only:
+Android 17 is 64-bit). It is proprietary, so it is not in the tree: `device.mk` inherits
+`vendor/pc-ndk-local/ndk_translation.mk` only when that local-only folder exists, and the builder makes it
+from the Android 17 emulator image (`system-images;android-37.0;google_apis;x86_64`). A local
+`vendor/gbos-local/BoardConfigLocal.mk` (also optional, included by `BoardConfig.mk`) sets
+`TARGET_NATIVE_BRIDGE_ABI := arm64-v8a` when the translation is there, which adds `arm64-v8a` after `x86_64`
+in the `ro.product.cpu.abilist*` properties. ARM executables run through binfmt_misc
+(`CONFIG_BINFMT_MISC=y`). Never publish these folders.
 
 ## Google services
 
@@ -497,6 +568,12 @@ The public build has microG (GmsCore, GsfProxy, FakeStore) and F-Droid from
 [LineageOS for microG's vendor/partner_gms](https://github.com/lineageos4microg/android_vendor_partner_gms);
 its `vendorsetup.sh` downloads the APKs and checks their signatures. LineageOS 24 lets only microG's
 GmsCore spoof Google's signature (`MicrogUtils`).
+
+**Google apps edition.** A builder with the files can build with Google's apps instead: the optional,
+local-only `vendor/gbos-local` (made by the builder from a GoogleBook OS image they own, never published)
+adds Google's services, Play Store and the rest when the build runs with `WITH_GMS=true`.
+`lineage_pc_x86_64.mk` then skips microG, as the package names are the same. Without the folder or the
+flag, nothing changes.
 
 Other choices are add-ons: ext4 images in the install folder's `addons/`, laid over the system by
 `pc-init` with overlayfs (in name order; an update replaces the system and keeps them). Whiteouts in an
