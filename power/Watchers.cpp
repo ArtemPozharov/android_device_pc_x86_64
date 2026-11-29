@@ -28,8 +28,9 @@ constexpr milliseconds kMaxWait{3000};
 constexpr int kReceiveBuffer = 256 * 1024;
 
 std::string readSettings() {
-    return android::base::GetProperty(kProfileProp, "") + "/" +
-           android::base::GetProperty(kChargeLimitProp, "");
+    std::string settings;
+    for (const char* prop : kSettingsProps) settings += android::base::GetProperty(prop, "") + "/";
+    return settings;
 }
 
 struct Pending {
@@ -64,7 +65,10 @@ void classify(const char* message, size_t length, Pending& pending) {
         if (field.rfind("ACTION=", 0) == 0) action = field.substr(7);
         if (field.rfind("SUBSYSTEM=", 0) == 0) subsystem = field.substr(10);
     }
-    const bool devicesChanged = action == "add" || action == "bind";
+    // An input device going away matters too: a Bluetooth keyboard or mouse disconnecting lets the
+    // Bluetooth adapter sleep on battery again.
+    const bool devicesChanged =
+            action == "add" || action == "bind" || (action == "remove" && subsystem == "input");
     if (devicesChanged || subsystem == "power_supply") pending.mark(devicesChanged);
 }
 

@@ -1,5 +1,9 @@
 #include "DeviceTuning.h"
 
+#include <climits>
+#include <cstdlib>
+#include <cstring>
+
 #include "Sysfs.h"
 
 #include <android-base/logging.h>
@@ -13,29 +17,46 @@ constexpr char kPciDevices[] = "/sys/bus/pci/devices";
 constexpr char kUsbDevices[] = "/sys/bus/usb/devices";
 constexpr char kScsiHosts[] = "/sys/class/scsi_host";
 
-// USB classes that stay awake: HID (keyboards, mice, touchpads) would lag on the first move after
-// a pause; audio (headsets) clicks and drops the start of a sound; wireless controllers are the
-// Bluetooth adapters that Bluetooth keyboards and mice go through.
-constexpr std::array<const char*, 3> kAwakeUsbClasses = {"01", "03", "e0"};
+constexpr char kInputDevices[] = "/sys/class/input";
 
-bool isAwakeUsbClass(const std::string& usbClass) {
-    for (const char* awake : kAwakeUsbClasses) {
-        if (usbClass == awake) return true;
+// USB classes that stay awake: HID (keyboards, mice, touchpads) would lag on the first move after
+// a pause; audio (headsets) clicks and drops the start of a sound.
+constexpr std::array<const char*, 2> kAwakeUsbClasses = {"01", "03"};
+// Wireless controllers: the Bluetooth adapters.
+constexpr std::array<const char*, 1> kBluetoothUsbClasses = {"e0"};
+
+template <size_t N>
+bool isOneOf(const std::string& usbClass, const std::array<const char*, N>& classes) {
+    for (const char* each : classes) {
+        if (usbClass == each) return true;
     }
     return false;
 }
 
-// A USB device stays awake when the device itself or any of its interfaces ("1-2:1.0" next to
-// "1-2") has one of those classes.
-bool mustStayAwake(const std::string& device, const std::vector<std::string>& entries) {
-    if (isAwakeUsbClass(readValue(std::string(kUsbDevices) + "/" + device + "/bDeviceClass"))) {
+// Whether the device itself or any of its interfaces ("1-2:1.0" next to "1-2") has one of the
+// classes.
+template <size_t N>
+bool hasClass(const std::string& device, const std::vector<std::string>& entries,
+              const std::array<const char*, N>& classes) {
+    if (isOneOf(readValue(std::string(kUsbDevices) + "/" + device + "/bDeviceClass"), classes)) {
         return true;
     }
     const std::string prefix = device + ":";
     for (const std::string& entry : entries) {
         if (entry.rfind(prefix, 0) != 0) continue;
         const std::string path = std::string(kUsbDevices) + "/" + entry + "/bInterfaceClass";
-        if (isAwakeUsbClass(readValue(path))) return true;
+        if (isOneOf(readValue(path), classes)) return true;
+    }
+    return false;
+}
+
+// Android's Bluetooth HID host makes its keyboards and mice through uhid: an input device under
+// /devices/virtual/misc/uhid/ is a Bluetooth one.
+bool hasBluetoothInput() {
+    for (const std::string& input : listDir(kInputDevices)) {
+        char target[PATH_MAX] = {};
+        const std::string link = std::string(kInputDevices) + "/" + input;
+        if (realpath(link.c_str(), target) && strstr(target, "/uhid/")) return true;
     }
     return false;
 }
@@ -86,12 +107,20 @@ void DeviceTuning::addPciDevices(std::vector<Knob>& knobs) {
     }
 }
 
+// A Bluetooth adapter sleeps on battery while no Bluetooth keyboard or mouse is connected, and
+// wakes up when one connects (an input uevent runs this again): it would make them lag.
 void DeviceTuning::addUsbDevices(std::vector<Knob>& knobs) {
     const std::vector<std::string> entries = listDir(kUsbDevices);
+    const std::string bluetoothOnBattery = hasBluetoothInput() ? "on" : "auto";
     for (const std::string& entry : entries) {
         // Interfaces ("1-2:1.0") have no power control of their own.
-        if (entry.find(':') != std::string::npos || mustStayAwake(entry, entries)) continue;
-        knobs.push_back({std::string(kUsbDevices) + "/" + entry + "/power/control", {"auto"}, "on"});
+        if (entry.find(':') != std::string::npos || hasClass(entry, entries, kAwakeUsbClasses)) {
+            continue;
+        }
+        const bool bluetooth = hasClass(entry, entries, kBluetoothUsbClasses);
+        knobs.push_back({std::string(kUsbDevices) + "/" + entry + "/power/control",
+                         {bluetooth ? bluetoothOnBattery : "auto"},
+                         "on"});
     }
 }
 

@@ -16,7 +16,7 @@ an existing partition and booted through GRUB, in the spirit of Android-x86 and 
 | Desktop UI | [vendor/pc/ui](https://github.com/mateusseiboth/android_vendor_pc_ui) + `pc` branches of frameworks/base and Launcher3 — runs in QEMU/KVM (screenshots below) |
 | Linux terminal | AVF (`com.android.virt`, crosvm, Terminal app) on KVM, non-protected VMs — built, not yet run (needs a PC, not a VM) |
 | Boot log | `pc-bootlog`: the live log as a terminal instead of the boot animation — runs in QEMU/KVM |
-| Power | our Power HAL (`power/`): profiles, device power saving on battery, charge limit; written, not yet run |
+| Power | our Power HAL (`power/`): profiles, device power saving on battery, charge limit, turbo, idle states, power limits, fan curves |
 
 ## Sources
 
@@ -360,7 +360,7 @@ every `power_supply` uevent:
 | Knob | On battery |
 |---|---|
 | `/sys/module/pcie_aspm/parameters/policy` | `powersupersave` (or `powersave`) |
-| `/sys/bus/usb/devices/*/power/control` | `auto`, except HID (keyboards, mice, touchpads), audio and Bluetooth adapters |
+| `/sys/bus/usb/devices/*/power/control` | `auto`, except HID (keyboards, mice, touchpads) and audio; Bluetooth adapters too, but `on` while a Bluetooth keyboard or mouse is connected (an input device under `uhid`) |
 | `/sys/class/scsi_host/host*/link_power_management_policy` | `med_power_with_dipm` |
 | `/sys/module/snd_hda_intel/parameters/power_save`, `power_save_controller` | `1`, `Y` |
 | `/sys/bus/pci/devices/*/power/control` | `auto` |
@@ -377,10 +377,35 @@ leaves the firmware as it is): `charge_control_end_threshold` on each battery, w
 `charge_types` switched to `Custom`; machines with only a fixed cap use `charge_types` `Long_Life` or
 IdeaPad's `conservation_mode` (about 60%).
 
-Properties the HAL sets for Settings: `vendor.pc.power.profiles` (the profiles this PC can apply, comma
+**Processor and cooling**, in Settings > System > Power when the PC has them:
+
+| Choice | Property | What it writes |
+|---|---|---|
+| Turbo | `persist.sys.pc.power.turbo` (`1`, `0`; unset leaves the firmware's) | `intel_pstate/no_turbo`, or `cpufreq/boost` (acpi-cpufreq, amd-pstate) |
+| Idle states | `persist.sys.pc.power.cstates` (`all`, `light`, `shallow`) | `cpuN/cpuidle/stateM/disable` for states whose exit latency is over 200 us (`light`) or 2 us (`shallow`) |
+| Power limits | `persist.sys.pc.power.pl1_ac`, `pl1_battery`, `pl2_ac`, `pl2_battery` (watts; `0` is the firmware's) | ASUS `asus-armoury` `ppt_pl1_spl` and `ppt_pl2_sppt`, else Intel RAPL's package `constraint_0` (long term) and `constraint_1` (short term); the value follows the power source |
+| Fan curve | `persist.sys.pc.power.fan_curve` (`auto`, `quiet`, `cool`) | `asus_custom_fan_curve`'s eight points per fan and `pwmN_enable` (`1` ours, `2` the firmware's), again after every profile change |
+
+Properties the HAL sets for Settings: `vendor.pc.power.turbo`, `.cstates`, `.fan_curve` (`1` when the
+control exists), `vendor.pc.power.pl1` and `.pl2` (`min,max` in watts), `.pl1_firmware` and
+`.pl2_firmware` (the limits found at boot, which the default writes back), `vendor.pc.power.profiles` (the profiles this PC can apply, comma
 separated, empty without EPP or platform profile), `vendor.pc.power.charge_limit` (`1` when a limit can
 be set) and `vendor.pc.power.charge_limit_fixed` (the fixed cap, when that is all there is). SELinux:
 `pc_power_settings_prop` (system_ext public, set by `system_app`) and `vendor_pc_power_prop` (vendor).
+
+## To do
+
+Not started, in rough order:
+
+- **Hardware video decoding**: Codec2 on VA-API with Intel's media driver (iHD: H.264, HEVC, VP9, AV1 on
+  Tiger Lake and newer) and Mesa's radeonsi VA-API on AMD. Video decodes in software today
+  (`c2.android.*`); minigbm already has the buffer path for it (`gbm_mesa`'s hardware codec usage).
+- **Separate EPP for performance and efficient cores** (Intel hybrid CPUs): the profiles write the same
+  `energy_performance_preference` to every policy; `cpu_core` and `cpu_atom` tell the two kinds apart.
+- **A health HAL of our own**: `android.hardware.health-service.example` reads `power_supply`, but not
+  every battery's power, temperature or cycle count the way Settings and Battery expect.
+- **Panel self refresh state**: i915 reports it only in debugfs, which apps cannot read.
+- **Custom fan curves point by point** (today: the firmware's, quiet or cool).
 
 ## Tree
 
