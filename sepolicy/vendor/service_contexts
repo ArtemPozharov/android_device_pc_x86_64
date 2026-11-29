@@ -1,1 +1,1 @@
-mapper/minigbm_gbm_mesa u:object_r:pc_mapper_service:s0
+mapper/minigbm_gbm_mesa u:object_r:hal_graphics_mapper_service:s0
