@@ -360,7 +360,7 @@ for IPU3, and it changes ACPI device enumeration on every PC).
 Surface keyboard covers (Type Cover) are classified as alphabetic keyboards by a patch in
 `patches/frameworks/native`; the kernel's Intel VMD is built in (`CONFIG_VMD`), so the initrd finds an NVMe
 disk behind Intel RST on Surface, Dell and HP laptops. The Go 2 and Go 4 accelerometer and light sensor
-work through the sensors HAL below.
+should work through the sensors HAL below (not yet confirmed on those devices).
 
 Marvell Wi-Fi (`mwifiex`: every Surface Pro 3 to 7, Surface Book, Surface Laptop 1 and 2) names its
 interface `wlan0` here, not `mlan0` (`kernel/patches/`): Android's Wi-Fi only uses `wlan0`.
