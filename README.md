@@ -701,6 +701,10 @@ Taken in QEMU/KVM at 1920x1080 from the live ISO.
 
 Boot log with the live logcat.
 
+![The kernel panic screen.](docs/screenshots/kernel-panic.png)
+
+The kernel panic screen (a panic asked for with SysRq).
+
 ![First boot.](docs/screenshots/02-setup-wizard.png)
 
 First boot.
