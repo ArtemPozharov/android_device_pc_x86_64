@@ -11,7 +11,7 @@ an existing partition and booted through GRUB, in the spirit of Android-x86 and 
 | Kernel | upstream 7.2 with Fedora's config + Android requirements, built with AOSP clang |
 | Graphics | Mesa (radeonsi, iris, crocus, r600, nouveau, virgl, svga, softpipe; RADV, ANV, venus), minigbm on Mesa's GBM, drm_hwcomposer; virgl checked in QEMU/KVM (`virtio-vga-gl`); VMware and VirtualBox need their SVGA with 3D acceleration on (VirtualBox: VMSVGA) |
 | Boot | `pc-init` initrd (folder install, live ISO); the live ISO boots to the desktop in QEMU/KVM; UEFI Secure Boot through shim + MOK checked in QEMU (shim, GRUB, signed kernel) |
-| HALs | AOSP software HALs, AIDL audio over ALSA, Wi-Fi (nl80211), Bluetooth with the profiles of a PC, USB cameras, IIO sensors (accelerometer, light), our Power HAL. They start in QEMU; real hardware is tested one PC at a time (Dell, HP, Surface and others) |
+| HALs | AOSP software HALs, AIDL audio over ALSA, Wi-Fi (nl80211), Bluetooth with the profiles of a PC, USB cameras, IIO sensors (accelerometer, light), our Power HAL. They start in QEMU; real hardware is tested one PC at a time, see [Tested devices](#tested-devices) |
 | Installer | `PcInstaller` app + `pc-installd` root service ([packages/apps/PcInstaller](https://github.com/mateusseiboth/android_packages_apps_PcInstaller)), UEFI and BIOS, install, update (also from a USB drive on an installed system) and removal; GRUB's BIOS boot sector checked in QEMU, Android not yet booted |
 | Desktop UI | [vendor/pc/ui](https://github.com/mateusseiboth/android_vendor_pc_ui) + `pc` branches of frameworks/base and Launcher3; runs in QEMU/KVM (screenshots below) |
 | Linux terminal | **Terminal** runs Linux containers (Debian, Ubuntu, Fedora, Arch...) through the root service `pc-containerd`, with an Android shell; Linux apps open as windows through PcWayland |
@@ -414,6 +414,84 @@ build (options in `/vendor/etc/iptsd/iptsd.conf`). iptsd logs to logcat as `ipts
 - **Displays**: `drm_hwcomposer` opens every DRM card; the internal screen paces SurfaceFlinger on two screens.
 - **Wake-ups**: `rootdir/pc-wakeup.sh` stops touchpads and wired network cards from waking a sleeping PC; a
   closed laptop wakes only from the power button or lid. A closed lid keeps a docked laptop awake.
+
+### Tested devices
+
+What people reported on real PCs up to 2026-11-30, with releases up to 20261128-1800. The newest report of
+each device counts.
+
+✅ works, confirmed on that device | ⚠️ works in part, see the notes | 🔧 a fix was made, not confirmed on that
+device yet (it may only be in the next ISO) | ❌ does not work | n/a the PC has none | · not reported
+
+| Device | Boot | Display | Video | Wi-Fi | BT | Sound | Mic | Camera | Touch / pen | Keyboard / touchpad | Sensors | Suspend | Battery | Secure Boot | Issues |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|---|
+| Dell Inspiron N5110 (i5-2430M, HD 3000 + GT 525M) | ⚠️ | ✅ | · | ❌ | 🔧 | · | · | · | · | ⚠️ | · | · | · | · | [#1](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/1) |
+| Dell Latitude 7490 (i7-8650U, UHD 620) | ✅ | ✅ | ✅ | · | · | ✅ | · | · | · | · | · | ⚠️ | · | · | [#3](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/3), [#4](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/4), [#5](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/5) |
+| Dell Vostro 3420 (i5-1235U, MX550) | 🔧 | · | · | · | · | · | · | · | · | · | · | · | · | · | [#27](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/27) |
+| HP 255 15.6 G10 (Ryzen 5 7520U, Radeon 610M) | 🔧 | ✅ | · | ❌ | 🔧 | · | · | · | · | · | · | · | · | · | [#12](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/12) |
+| Lenovo IdeaPad (Ryzen 7 5700U) | ✅ | ✅ | 🔧 | ✅ | ✅ | · | · | ❌ | · | · | · | · | · | · | · |
+| Lenovo E73z (4th gen Core i5) | ✅ | ✅ | · | ✅ | ✅ | · | · | ❌ | · | · | · | · | · | · | [#9](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/9) |
+| Lenovo ThinkPad E15 Gen 4 (Intel) | ✅ | ✅ | · | ❌ | · | · | · | · | · | · | · | · | · | · | [#2](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/2) |
+| Acer Nitro (Radeon Renoir/Cezanne + NVIDIA GA104) | ✅ | ✅ | 🔧 | · | · | · | · | · | · | · | · | · | · | · | [#25](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/25) |
+| Acer Aspire S5-391 | ✅ | ✅ | · | ❌ | · | · | · | · | · | · | · | · | · | · | [#33](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/33) |
+| Asus X102B (AMD A4-1200, Radeon HD 8180) | ❌ | · | · | · | · | · | · | · | · | · | · | · | · | · | [#32](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/32) |
+| Desktop, i7-7700K + Radeon RX 5500 XT | ✅ | ✅ | · | · | · | · | · | · | · | · | · | · | · | · | [#11](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/11) |
+| Desktop, Gigabyte A520M K V2 (Ryzen 5 5600G, Radeon Vega, ALC897, RTL8111), two monitors | ✅ | ✅ | ✅ | n/a | n/a | ✅ | ✅ | n/a | n/a | ✅ | n/a | ⚠️ | n/a | · | · |
+| Desktop, Gigabyte B550M AORUS ELITE (Ryzen 7 5800X, Radeon RX 7600, ALC897, RTL8111) | ✅ | ✅ | ✅ | n/a | n/a | ✅ | ✅ | n/a | n/a | ✅ | n/a | ✅ | n/a | ✅ | · |
+| Microsoft Surface Pro 5 | ✅ | ✅ | · | ❌ | · | · | · | · | ⚠️ | ⚠️ | · | · | · | · | [#10](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/10) |
+| Microsoft Surface Pro 7 (i7-1065G7) | ✅ | ✅ | · | ✅ | · | ✅ | 🔧 | · | ⚠️ | ⚠️ | · | ✅ | 🔧 | · | [#28](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/28), [#29](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/29), [#30](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/30), [#31](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/31) |
+| Microsoft Surface Go 2 | ✅ | ✅ | · | 🔧 | ✅ | 🔧 | · | · | ✅ | ✅ | 🔧 | · | · | · | [#2](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/2), [#18](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/18), [#24](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/24) |
+| Microsoft Surface Go 4 (Intel N200) | ✅ | ✅ | 🔧 | ✅ | · | · | 🔧 | ❌ | ⚠️ | ✅ | 🔧 | · | · | ✅ | [#16](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/16), [#17](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/17), [#18](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/18), [#19](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/19), [#20](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/20), [#21](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/21) |
+| VMware Workstation 16 (3D acceleration on) | ✅ | 🔧 | · | · | · | · | · | · | · | ⚠️ | · | · | · | · | [#7](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/7), [#22](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/22) |
+| QEMU/KVM (`virtio-vga-gl`, OVMF) | ✅ | ✅ | ⚠️ | · | · | · | · | · | · | · | · | · | · | ✅ | · |
+
+Notes:
+
+- **Dell Inspiron N5110**: needs `nouveau.modeset=0` in GRUB; an install on its MBR disk only started with the
+  USB stick plugged in. Wi-Fi (Atheros) starts after Fn+F2 and clearing the supplicant's `wlan0` socket by
+  hand, then the kernel panics seconds after connecting. Bluetooth turns on and pairs, but audio did not
+  connect (the profiles are in the next ISO). The ALPS touchpad is shaky. USB tethering works.
+- **Dell Latitude 7490**: sleeps from the lid and the power button with the SD card reader disabled in the
+  firmware setup; with it on, the reader wakes the PC.
+- **Dell Vostro 3420**: the default entry panicked and the debug entry booted. With "SATA Operation: RAID On"
+  (Intel VMD) the installed system did not find its disk; AHCI works. VMD is built in from the next ISO.
+- **HP 255 G10**: the starts after the first one hung at "Starting Android" until `userdata/apex/decompressed`
+  was renamed by hand; the next ISO does it. Wi-Fi is a Realtek RTL8852BE. Ethernet works.
+- **Lenovo IdeaPad**: brightness works too. Video restarted the screen before 20261128-1800 (YV12 on Radeon).
+  The integrated webcam is seen by the kernel, but no app finds a camera.
+- **Lenovo E73z**: windows went white when a text field was clicked, and copying files from a phone over USB
+  stopped; there were no logs, and the report was closed.
+- **ThinkPad E15 Gen 4**: the report does not say which ISO it was.
+- **Acer Nitro**: video restarted the screen on 20261128-1319, fixed in 20261128-1800. The Radeon draws.
+- **Acer Aspire S5-391**: USB tethering works.
+- **Asus X102B**: black screen; logs attached, not analyzed yet.
+- **Desktop with the RX 5500 XT**: typing in windows left them blank until an update fixed it.
+- **Desktop with the A520M K V2**: our own test PC, installed to disk and updated with the System updates app.
+  The picture lagged on the HDMI monitor with two monitors connected; version 20261127-1835 was reported fine.
+  On that version it sleeps (deep) and wakes up again by itself: 339 sleeps in two and a half days.
+- **Desktop with the B550M AORUS ELITE**: our own PC, on 20261128-1800, one monitor on DisplayPort.
+  Sound works on the ALC897 and over HDMI/DP, and so do Ethernet and a USB keyboard and mouse.
+- **Surface Pro 5**: touch works, but light touches open the search; the pen was not tested. Wi-Fi turns itself
+  off on 20261128-1800, also with a USB adapter. The Type Cover types; dragging with its touchpad does not work.
+- **Surface Pro 7**: touch works after boot and dies after a suspend (fix in the next ISO). The Type Cover types,
+  but it counts as a non-alphabetic keyboard, so the on-screen keyboard shows (fix in the next ISO). Brightness
+  works. Battery: the percentage does not show in the status bar (fixed, next ISO). Apps crashed when the
+  on-screen keyboard opened in the live session, and not after the install.
+- **Surface Go 2**: the pen (with hover) and the touchpad work. Wi-Fi was confirmed with the reporter's own fixes,
+  and they also made fixes for sound and brightness; the released ones were not confirmed. One kernel panic
+  without logs.
+- **Surface Go 4**: touch works, the pen was not reported. The taskbar is missing with the default boot entry and
+  shows with the adb debug entry (#21, open). The cameras need a libcamera HAL.
+- **VMware**: the screen stays black up to 20261128-1800. The fixes were checked by their author on a patched ISO,
+  with mouse and keyboard, and are in the next ISO; until then the mouse needs `vmmouse.present = "FALSE"`.
+- **QEMU/KVM**: our own test VM. Video can freeze the screen with virgl. Without KVM, or with a CPU model
+  without SSE4.2, the kernel panics at the start of Android. VirtualBox was not tested.
+- USB webcams: on a PC with a Radeon (model not given), one was found after opening `/dev/video*` by hand and the
+  preview restarted the screen; the fix is in the next ISO
+  ([#15](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/15)).
+
+To add or correct a device, open an issue with the model, the ISO and the logs (see
+[Logs and panics](#logs-and-panics)).
 
 ## Power
 
