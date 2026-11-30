@@ -210,3 +210,8 @@ std::vector<Event> OnChangeSensor::readEvents() {
     return outputEvents;
 }
 
+
+}  // namespace sensors
+}  // namespace hardware
+}  // namespace android
+}  // namespace aidl
