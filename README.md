@@ -574,7 +574,7 @@ GmsCore spoof Google's signature (`MicrogUtils`).
 
 **Google apps edition.** A builder with the files can build with Google's apps instead: the optional,
 local-only `vendor/gbos-local` (made by the builder from a GoogleBook OS image they own, never published)
-adds Google's services, Play Store and the rest when the build runs with `WITH_GMS=true`.
+adds Google's services, Play Store and the rest when the build runs with `PC_GAPPS=true`.
 `lineage_pc_x86_64.mk` then skips microG, as the package names are the same. Without the folder or the
 flag, nothing changes.
 
