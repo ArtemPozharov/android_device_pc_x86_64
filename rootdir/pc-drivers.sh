@@ -32,4 +32,11 @@ printf '\000\000\000\000\000\003\000\000' > /dev/rfkill
 for radio in /sys/class/rfkill/rfkill*; do
     echo 0 > "$radio/soft"
 done
+# VMware's VMMouse (psmouse's VirtualPS/2 protocol) reports absolute positions without BTN_TOUCH,
+# which Android has no class for: the pointer did nothing. Switched back to plain ImPS/2 the VMMouse
+# turns off, and VMware hands over a relative mouse (its USB mouse, or the PS/2 port). Touchpads on
+# real hardware use other protocols and are left alone.
+for proto in /sys/bus/serio/devices/serio*/protocol; do
+    [ "$(cat "$proto" 2>/dev/null)" = VirtualPS/2 ] && echo -n imps > "$proto"
+done
 exit 0

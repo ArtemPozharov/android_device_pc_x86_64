@@ -483,7 +483,8 @@ Notes:
 - **Surface Go 4**: touch works, the pen was not reported. The taskbar is missing with the default boot entry and
   shows with the adb debug entry (#21, open). The cameras need a libcamera HAL.
 - **VMware**: the screen stays black up to 20261128-1800. The fixes were checked by their author on a patched ISO,
-  with mouse and keyboard, and are in the next ISO; until then the mouse needs `vmmouse.present = "FALSE"`.
+  with mouse and keyboard, and are in 20261130-0804; there the mouse still needs `vmmouse.present = "FALSE"`,
+  which the next ISO no longer needs.
 - **QEMU/KVM**: our own test VM. Video can freeze the screen with virgl. Without KVM, or with a CPU model
   without SSE4.2, the kernel panics at the start of Android. VirtualBox was not tested.
 - USB webcams: on a PC with a Radeon (model not given), one was found after opening `/dev/video*` by hand and the
@@ -626,8 +627,9 @@ device/pc/pc_x86_64/iso/run_vm.sh --res 1366x768 --bios
 ```
 
 The mouse is relative (`usb-mouse`): Android has no class for absolute pointers without
-`BTN_TOUCH`, so QEMU's tablet does nothing; VMware's VMMouse is the same kind of device, so set
-`vmmouse.present = "FALSE"` in the VM's `.vmx` and VMware hands over a relative USB mouse. On VMware,
+`BTN_TOUCH`, so QEMU's tablet does nothing; VMware's VMMouse is the same kind of device, and
+`pc-drivers.sh` switches it back to plain PS/2 at boot, so VMware hands over a relative mouse with the
+VM's default settings (click into the window to capture it, Ctrl+Alt releases it). On VMware,
 turn on "Accelerate 3D graphics": vmwgfx and Mesa's svga driver show the desktop with the RGBA
 fixes in `kernel/patches/0004`, `0005` and `patches/external/mesa3d/0002`. VirtualBox needs VMSVGA with 3D acceleration. QEMU's virtio-gpu does not come back from suspend:
 the VM has no S3/S4, and Android keeps the screen on when it finds the CPU's hypervisor flag.
