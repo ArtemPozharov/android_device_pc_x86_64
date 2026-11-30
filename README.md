@@ -593,13 +593,16 @@ files and apps dropped on it; the power button set in Settings > System > Power 
 Settings > System > Keyboard has **Show on-screen keyboard**, which opens it even with a physical keyboard connected
 (tablets with a detachable keyboard often report one that is not attached). On a tablet or detachable (SMBIOS chassis
 30 and 32) it starts on (`rootdir/pc-tablet.sh`).
+With two or more keyboard languages on, the status bar shows the one in use (EN, PT, RU), next to the other
+chips; Ctrl+Space and Ctrl+Shift+Space change it, and so does a click, which lists the languages with the current one
+marked. In the Single bar it sits on the taskbar and the list opens above it.
 
 ## Single bar
 
 Settings > System > Single bar (`Settings.Secure` `pc_single_bar`, 0 when unset) puts the PC's two bars
 in one. The top status bar goes away (its window has no top inset) and the taskbar holds everything:
 the 3 navigation buttons at the left end (Launcher3's `TaskbarNavLayoutter`) and, at the right end,
-SystemUI's desktop status bar contents: activity and media chips, notifications, clipboard, status icons
+SystemUI's desktop status bar contents: activity, media and keyboard language chips, notifications, clipboard, status icons
 and, last, the clock and date. That is a small SystemUI window at the bottom right, as tall as
 `taskbar_frame_height`, over the taskbar. The shade (notifications and quick settings) opens anchored at
 the bottom right, and the calendar and media popups open above the bar. Off, nothing changes.
