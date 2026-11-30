@@ -45,6 +45,9 @@ PRODUCT_VENDOR_PROPERTIES += \
 # picks HIDL unless told otherwise, finds no store, and is left with the in-process AAC decoder: no video
 # decoder at all (YouTube: "There was a problem while playing").
 PRODUCT_VENDOR_PROPERTIES += media.c2.hal.selection=aidl
+# An encoder's input surface (screen recording, recording video) without OMX, as Cuttlefish has it: with no
+# value the framework asks OMX for it, which is not here, and the recording app crashes.
+PRODUCT_VENDOR_PROPERTIES += debug.stagefright.c2inputsurface=-1
 # Syscalls Mesa makes when minigbm loads it into media.swcodec to allocate a decoder's surface buffers.
 PRODUCT_COPY_FILES += \
     device/pc/pc_x86_64/seccomp_policy/mediaswcodec.policy:$(TARGET_COPY_OUT_VENDOR)/etc/seccomp_policy/mediaswcodec.policy
