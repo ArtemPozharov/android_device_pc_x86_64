@@ -511,7 +511,8 @@ Notes:
   and they also made fixes for sound and brightness; the released ones were not confirmed. One kernel panic
   without logs.
 - **Surface Go 4**: touch works, the pen was not reported. The taskbar is missing with the default boot entry and
-  shows with the adb debug entry (#21, open). The cameras need a libcamera HAL.
+  shows with the adb debug entry (#21, open). The cameras need a libcamera HAL. The front sensor's "stream stop time
+  out" (OV5693 behind an IPU6, also in the Surface Pro 7+ and Pro 8) has a fix in `kernel/patches/0008`, not tested yet.
 - **VMware**: the screen stays black up to 20261128-1800. The fixes were checked by their author on a patched ISO,
   with mouse and keyboard, and are in 20261130-0804, which also switches VMMouse to a relative mouse, so the
   `.vmx` needs no change. VirtualBox's VMSVGA uses the same driver (vmwgfx and svga).
