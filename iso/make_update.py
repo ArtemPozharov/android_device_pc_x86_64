@@ -137,6 +137,40 @@ def read_labels(image, entries):
     return labels
 
 
+# A file the base image lacks belongs to root and keeps the mode it was built with.
+STAT_COMMAND = 'debugfs: stat '
+STAT_MODE = re.compile(r'Type: (\w+).*?Mode:\s+(\d+)')
+STAT_OWNER = re.compile(r'User:\s+(\d+)\s+Group:\s+(\d+)')
+TYPE_BITS = {'regular': 0o100000, 'directory': 0o040000, 'symlink': 0o120000}
+
+
+def read_stats(image, entries):
+    """Each entry's {'uid', 'gid', 'mode'} in image (empty when it is not there), with one debugfs run."""
+    commands = ''.join(f'stat "{entry}"\n' for entry in entries)
+    out = subprocess.run(['debugfs', '-f', '-', str(image)], input=commands, capture_output=True, text=True).stdout
+    stats, current = {}, None
+    for line in out.splitlines():
+        if line.startswith(STAT_COMMAND):
+            current = line.split('"')[1]
+            stats[current] = {}
+        elif current and (mode := STAT_MODE.search(line)):
+            stats[current]['mode'] = oct(TYPE_BITS[mode.group(1)] | int(mode.group(2), 8)).replace('0o', '0')
+        elif current and (owner := STAT_OWNER.search(line)):
+            stats[current].update(uid=owner.group(1), gid=owner.group(2))
+    return stats
+
+
+def own_overlay(image, stage, base):
+    """Gives every file and folder of the overlay the owner and mode it has in the base system: mke2fs -d
+    copies those of the files on the build machine, which belong to the builder."""
+    entries = ['/'] + [f'/{path.relative_to(stage)}' for path in sorted(stage.rglob('*'))]
+    stats = read_stats(base, entries)
+    commands = ''.join(f'set_inode_field "{entry}" {field} {value}\n' for entry in entries
+                       for field, value in {'uid': 0, 'gid': 0, **stats.get(entry, {})}.items())
+    subprocess.run(['debugfs', '-w', '-f', '-', str(image)], input=commands, capture_output=True, text=True,
+                   check=True)
+
+
 def label_overlay(image, stage, base):
     """Gives every file and folder of the overlay the label it has in the base system, as the build would.
     Without labels a patch's files read as unlabeled, which only works while SELinux is permissive."""
@@ -158,6 +192,7 @@ def add_overlay(paths, base, work):
     size_kib = (tree_bytes(stage) * 11 // 10 + OVERLAY_SLACK) >> 10
     subprocess.run(['mke2fs', '-q', '-t', 'ext4', '-O', '^has_journal', '-L', 'pc-patch', '-d', str(stage),
                     str(image), f'{size_kib}K'], check=True)
+    own_overlay(image, stage, base)
     label_overlay(image, stage, base)
     shutil.rmtree(stage)
     return add_compressed(image, 'overlay.img.zst', 'overlay', work)
