@@ -17,8 +17,7 @@ PRODUCT_MANUFACTURER := Generic
 $(call inherit-product-if-exists, vendor/gbos-local/gbos_local.mk)
 
 # microG (GmsCore, GsfProxy, FakeStore) and F-Droid, from vendor/partner_gms (LineageOS for microG).
-# A local build with Google's apps (PC_GAPPS=true) has Google's GmsCore instead: same package name.
-# Not WITH_GMS: vendor/lineage/config/partner_gms.mk inherits vendor/partner_gms (microG) when it is set.
-ifneq ($(PC_GAPPS),true)
+# A local build with Google's apps (WITH_GMS=true) has Google's GmsCore instead: same package name.
+ifneq ($(WITH_GMS),true)
 $(call inherit-product-if-exists, vendor/partner_gms/products/gms.mk)
 endif
