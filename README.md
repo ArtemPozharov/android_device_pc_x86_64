@@ -561,6 +561,8 @@ On top of the base system, the desktop is made by `vendor/pc/ui` and the `pc` br
 and Launcher3: a status bar with a media chip (title, previous, play or pause, next, close), a clipboard
 history button and notification cards at the top end; a taskbar with All Apps panel; a desktop with icons,
 files and apps dropped on it; the power button set in Settings > System > Power (sleep, power menu, shut down).
+Settings > System > Keyboard has **Show on-screen keyboard**, which opens it even with a physical keyboard connected
+(tablets with a detachable keyboard often report one that is not attached).
 
 ## Single bar
 
