@@ -399,6 +399,9 @@ build (options in `/vendor/etc/iptsd/iptsd.conf`). iptsd logs to logcat as `ipts
   LE Audio is off. Controllers without Low Energy work, and the default HAL no longer spins on short rfkill
   reads.
 - **Wi-Fi**: nl80211 without a vendor HAL; the framework adds `wlan0` (Marvell's interface is renamed to it).
+  P2P is off on `wlan0` (`wifi/wpa_supplicant_overlay.conf`): on adapters without a dedicated P2P device
+  (ath9k, mwifiex, most USB adapters) the supplicant would otherwise register `wlan0` as its P2P interface
+  and the framework could not add the station.
   `wifi/pc-radios.sh` turns Wi-Fi back on when a laptop's Wi-Fi key lifts the radio's hard block (Android does
   not follow rfkill) and restarts the supplicant. `rootdir/pc-drivers.sh` unblocks radios another system left
   blocked and loads the modules drivers ask for by name (`pc-modprobe.sh`).
