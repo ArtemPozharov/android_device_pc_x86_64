@@ -491,8 +491,8 @@ Notes:
 - **Desktop with the A520M K V2**: our own test PC, installed to disk and updated with the System updates app.
   The picture lagged on the HDMI monitor with two monitors connected; version 20261127-1835 was reported fine.
   On that version it sleeps (deep) and wakes up again by itself: 339 sleeps in two and a half days.
-  It updated from 20261130-0804 to 20261130-1306 and started at once. On 1306, video, Steam from Flatpak, the remote desktop
-  server and the on-screen keyboard patch work.
+  On 20261130-0804, YouTube plays, Steam (Flatpak) opens its sign-in window and the remote desktop server works. It then
+  updated to 20261130-1306 and started at once; the on-screen keyboard patch works there.
 - **Desktop with the B550M AORUS ELITE**: our own PC, on 20261128-1800, one monitor on DisplayPort.
   Sound works on the ALC897 and over HDMI/DP, and so do Ethernet and a USB keyboard and mouse.
 - **Surface Pro 5**: touch works, but light touches open the search; the pen was not tested. Wi-Fi turns itself
