@@ -1,4 +1,4 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From d4b58b666a86443f3e2ac67ef38deda6e9ae912f Mon Sep 17 00:00:00 2001
 From: LineageOS for PCs <lineage-pc@users.noreply.github.com>
 Date: Sun, 29 Nov 2026 19:00:00 -0400
 Subject: [PATCH] audio: the built-in microphone opens the PCM the device names
@@ -10,11 +10,13 @@ failed with "cannot set hw params". For IN_MICROPHONE without such an
 address, use the PCM named by vendor.audio.mic.alsa (set at boot by the
 device's pc-audio.sh), and the default when it is empty.
 
+Change-Id: Idf5bbd068d1101cf130e63104ace54d28614f195
 ---
  audio/aidl/default/primary/StreamPrimary.cpp | 13 +++++++++++--
+ 1 file changed, 11 insertions(+), 2 deletions(-)
 
 diff --git a/audio/aidl/default/primary/StreamPrimary.cpp b/audio/aidl/default/primary/StreamPrimary.cpp
-index ac0d302..d5db6db 100644
+index ac0d302..e92bfb4 100644
 --- a/audio/aidl/default/primary/StreamPrimary.cpp
 +++ b/audio/aidl/default/primary/StreamPrimary.cpp
 @@ -177,10 +177,19 @@ bool StreamPrimary::isStubStream() {
@@ -34,10 +36,11 @@ index ac0d302..d5db6db 100644
 +        devices[0].type.type == AudioDeviceType::IN_MICROPHONE) {
 +        // The built-in microphone of a PC is not on the first capture PCM (the headset's): the
 +        // device's init script names its PCM, as "CARD_<n>_DEV_<m>".
-+        deviceAddress = android::base::GetProperty("vendor.audio.mic.alsa", "");
++        deviceAddress = ::android::base::GetProperty("vendor.audio.mic.alsa", "");
 +    }
      AlsaDeviceId cardAndDeviceId;
      if (const size_t suffixPos = deviceAddress.rfind("CARD_");
          suffixPos == std::string::npos ||
 -- 
-2.50.0
+2.56.1
+
