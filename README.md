@@ -369,7 +369,8 @@ The Surface Pro 7's built-in microphones are DMICs behind the DSP, and its NHLT 
 would leave the audio controller to legacy HDA (no microphone). A kernel patch (`kernel/patches/`) picks SOF
 for it by DMI and sets two DMICs. `rootdir/pc-audio.sh` then finds the card's `DMIC` capture PCM and sets
 `vendor.audio.mic.alsa` (`CARD_0_DEV_6`); the audio HAL patch in `patches/hardware/interfaces` opens that PCM
-for the built-in microphone (any SOF card gets it), instead of the headset's on device 0.
+for the built-in microphone (any SOF card gets it), instead of the headset's on device 0. `pc-mixer` turns on
+the DSP microphones' `Dmic0 Capture Switch`, which starts off on SOF cards (the level stays as the topology sets it).
 
 ### Touch screen and pen (iptsd)
 
