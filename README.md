@@ -484,8 +484,8 @@ Notes:
 - **Surface Go 4**: touch works, the pen was not reported. The taskbar is missing with the default boot entry and
   shows with the adb debug entry (#21, open). The cameras need a libcamera HAL.
 - **VMware**: the screen stays black up to 20261128-1800. The fixes were checked by their author on a patched ISO,
-  with mouse and keyboard, and are in 20261130-0804; there the mouse still needs `vmmouse.present = "FALSE"`,
-  which the next ISO no longer needs.
+  with mouse and keyboard, and are in 20261130-0804, which also switches VMMouse to a relative mouse, so the
+  `.vmx` needs no change. VirtualBox's VMSVGA uses the same driver (vmwgfx and svga).
 - **QEMU/KVM**: our own test VM. Video can freeze the screen with virgl. Without KVM, or with a CPU model
   without SSE4.2, the kernel panics at the start of Android. VirtualBox was not tested.
 - USB webcams: on a PC with a Radeon (model not given), one was found after opening `/dev/video*` by hand and the
