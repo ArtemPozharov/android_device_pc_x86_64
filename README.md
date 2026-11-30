@@ -324,7 +324,8 @@ as SurfaceFlinger is up, with no Java VM competing with zygote.
   before the user picks one).
 - Logo: `bootlog/logo.png`, scaled once at boot to a fifth of the short side; the terminal's purple and
   orange come from it.
-- `androidboot.pc.bootlog=0` on the kernel command line runs the stock animation instead.
+- Settings > System > **Boot log** (`persist.sys.pc.bootlog`) turns it off: the stock animation runs instead. So does
+  `androidboot.pc.bootlog=0` on the kernel command line. The logs are saved either way.
 - `adb shell /system_ext/bin/pc-bootlog --test` draws for 15 s over the running system.
 
 The model and the drawing (`bootlog_model.*`, `bootlog_render.*`) have no Android dependencies:
@@ -572,7 +573,8 @@ and Launcher3: a status bar with a media chip (title, previous, play or pause, n
 history button and notification cards at the top end; a taskbar with All Apps panel; a desktop with icons,
 files and apps dropped on it; the power button set in Settings > System > Power (sleep, power menu, shut down).
 Settings > System > Keyboard has **Show on-screen keyboard**, which opens it even with a physical keyboard connected
-(tablets with a detachable keyboard often report one that is not attached).
+(tablets with a detachable keyboard often report one that is not attached). On a tablet or detachable (SMBIOS chassis
+30 and 32) it starts on (`rootdir/pc-tablet.sh`).
 
 ## Single bar
 

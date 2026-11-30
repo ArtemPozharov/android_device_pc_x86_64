@@ -37,6 +37,7 @@ on property:vendor.pc.kvm=true
 # Touchpads no longer wake the PC from sleep (pc-wakeup.sh), once every driver has bound.
 on property:sys.boot_completed=1
     exec_background - root root -- /system/bin/sh /vendor/bin/pc-wakeup.sh
+    exec_background - root root -- /system/bin/sh /vendor/bin/pc-tablet.sh
 
 on property:sys.boot_completed=1 && property:vendor.pc.guest=true
     exec - system system -- /system/bin/svc power stayon true

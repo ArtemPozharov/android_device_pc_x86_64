@@ -64,6 +64,8 @@ constexpr char kStockAnimation[] = "/system/bin/bootanimation";
 constexpr char kLogcat[] = "/system/bin/logcat";
 constexpr char kExitProp[] = "service.bootanim.exit";
 constexpr char kEnabledProp[] = "ro.boot.pc.bootlog";
+// Settings > System > Boot log.
+constexpr char kUserProp[] = "persist.sys.pc.bootlog";
 constexpr auto kFramePeriod = 66ms;
 constexpr auto kTestTime = 15s;
 // Only a guard against a renderer that stopped making progress: the stock animation takes over.
@@ -294,6 +296,7 @@ constexpr int (*kNextSteps[])() = {done, runStockAnimation};
 
 int supervise() {
     if (android::base::GetProperty(kEnabledProp, "1") == "0") return runStockAnimation();
+    if (android::base::GetProperty(kUserProp, "1") == "0") return runStockAnimation();
     // Fork before anything touches binder: the child owns the SurfaceFlinger connection.
     const pid_t child = fork();
     if (child == 0) _exit(runRenderer(false));
