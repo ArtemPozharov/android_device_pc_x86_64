@@ -442,18 +442,19 @@ device yet (it may only be in the next ISO) | ❌ does not work | n/a the PC has
 | Dell Latitude 7490 (i7-8650U, UHD 620) | ✅ | ✅ | ✅ | · | · | ✅ | · | · | · | · | · | ⚠️ | · | · | [#3](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/3), [#4](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/4), [#5](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/5) |
 | Dell Vostro 3420 (i5-1235U, MX550) | 🔧 | · | · | · | · | · | · | · | · | · | · | · | · | · | [#27](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/27) |
 | HP 255 15.6 G10 (Ryzen 5 7520U, Radeon 610M) | 🔧 | ✅ | · | ❌ | 🔧 | · | · | · | · | · | · | · | · | · | [#12](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/12) |
+| HP 14s (14s-cf3062tu) | ✅ | ✅ | · | · | · | · | 🔧 | 🔧 | · | ⚠️ | · | · | · | · | [PcDiagnostics#1](https://github.com/mateusseiboth/android_packages_apps_PcDiagnostics/issues/1) |
 | Lenovo IdeaPad (Ryzen 7 5700U) | ✅ | ✅ | 🔧 | ✅ | ✅ | · | · | ❌ | · | · | · | · | · | · | · |
 | Lenovo E73z (4th gen Core i5) | ✅ | ✅ | · | ✅ | ✅ | · | · | ❌ | · | · | · | · | · | · | [#9](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/9) |
 | Lenovo ThinkPad E15 Gen 4 (Intel) | ✅ | ✅ | · | ❌ | · | · | · | · | · | · | · | · | · | · | [#2](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/2) |
 | Acer Nitro (Radeon Renoir/Cezanne + NVIDIA GA104) | ✅ | ✅ | 🔧 | · | · | · | · | · | · | · | · | · | · | · | [#25](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/25) |
-| Acer Aspire S5-391 | ✅ | ✅ | · | ❌ | · | · | · | · | · | · | · | · | · | · | [#33](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/33) |
+| Acer Aspire S5-391 | ✅ | ✅ | · | ✅ | · | · | · | · | · | · | · | · | · | · | [#33](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/33) |
 | Asus X102B (AMD A4-1200, Radeon HD 8180) | ❌ | · | · | · | · | · | · | · | · | · | · | · | · | · | [#32](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/32) |
 | Chuwi UBook (Celeron N4100) | ✅ | ✅ | · | · | · | · | · | · | · | ⚠️ | · | · | · | · | [#38](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/38) |
 | Desktop, i7-7700K + Radeon RX 5500 XT | ✅ | ✅ | · | · | · | · | · | · | · | · | · | · | · | · | [#11](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/11) |
 | Desktop, Gigabyte A520M K V2 (Ryzen 5 5600G, Radeon Vega, ALC897, RTL8111), two monitors | ✅ | ✅ | ✅ | n/a | n/a | ✅ | ✅ | n/a | n/a | ✅ | n/a | ⚠️ | n/a | · | · |
 | Desktop, Gigabyte B550M AORUS ELITE (Ryzen 7 5800X, Radeon RX 7600, ALC897, RTL8111) | ✅ | ✅ | ✅ | n/a | n/a | ✅ | ✅ | n/a | n/a | ✅ | n/a | ✅ | n/a | ✅ | · |
 | Microsoft Surface Pro 5 | ✅ | ✅ | · | ❌ | · | · | · | · | ⚠️ | ⚠️ | · | · | · | · | [#10](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/10) |
-| Microsoft Surface Pro 7 (i7-1065G7) | ✅ | ✅ | · | ✅ | · | ✅ | 🔧 | · | ⚠️ | ⚠️ | · | ✅ | 🔧 | · | [#28](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/28), [#29](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/29), [#30](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/30), [#31](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/31) |
+| Microsoft Surface Pro 7 (i7-1065G7) | ✅ | ✅ | · | ✅ | · | ✅ | ✅ | · | ✅ | ✅ | ⚠️ | ✅ | 🔧 | · | [#28](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/28), [#29](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/29), [#30](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/30), [#31](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/31) |
 | Microsoft Surface Go 2 | ✅ | ✅ | · | 🔧 | ✅ | 🔧 | · | · | ✅ | ✅ | 🔧 | · | · | · | [#2](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/2), [#18](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/18), [#24](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/24) |
 | Microsoft Surface Go 4 (Intel N200) | ✅ | ✅ | 🔧 | ✅ | · | · | 🔧 | ❌ | ⚠️ | ✅ | 🔧 | · | · | ✅ | [#16](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/16), [#17](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/17), [#18](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/18), [#19](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/19), [#20](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/20), [#21](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/21) |
 | VMware Workstation 16 (3D acceleration on) | ✅ | 🔧 | · | · | · | · | · | · | · | ⚠️ | · | · | · | · | [#7](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/7), [#22](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/22) |
@@ -471,13 +472,16 @@ Notes:
   (Intel VMD) the installed system did not find its disk; AHCI works. VMD is built in from the next ISO.
 - **HP 255 G10**: the starts after the first one hung at "Starting Android" until `userdata/apex/decompressed`
   was renamed by hand; the next ISO does it. Wi-Fi is a Realtek RTL8852BE. Ethernet works.
+- **HP 14s**: installed on ext4, on 20261128-1800. The built-in microphone (ALC236) and the webcam were not found; the
+  fixes are in 20261130-0804 and 20261130-1450. Ctrl+Space changes the language of the on-screen keyboard only. The
+  System update entry in Settings opened the Play services screen (fixed in 20261130-1450).
 - **Lenovo IdeaPad**: brightness works too. Video restarted the screen before 20261128-1800 (YV12 on Radeon).
   The integrated webcam is seen by the kernel, but no app finds a camera.
 - **Lenovo E73z**: windows went white when a text field was clicked, and copying files from a phone over USB
   stopped; there were no logs, and the report was closed.
 - **ThinkPad E15 Gen 4**: the report does not say which ISO it was.
 - **Acer Nitro**: video restarted the screen on 20261128-1319, fixed in 20261128-1800. The Radeon draws.
-- **Acer Aspire S5-391**: USB tethering works.
+- **Acer Aspire S5-391**: Wi-Fi stayed off before 20261130-0804, which fixed it. USB tethering works.
 - **Asus X102B**: black screen; logs attached, not analyzed yet.
 - **Chuwi UBook**: updated from 20261128 to 20261130-1450 with the System updates app. The firmware reports the built-in
   keyboard with none attached, so the on-screen keyboard stayed hidden; **Show on-screen keyboard** (Settings > System >
@@ -487,14 +491,17 @@ Notes:
 - **Desktop with the A520M K V2**: our own test PC, installed to disk and updated with the System updates app.
   The picture lagged on the HDMI monitor with two monitors connected; version 20261127-1835 was reported fine.
   On that version it sleeps (deep) and wakes up again by itself: 339 sleeps in two and a half days.
+  It updated from 20261130-0804 to 20261130-1306 and started at once. On 1306, video, Steam from Flatpak, the remote desktop
+  server and the on-screen keyboard patch work.
 - **Desktop with the B550M AORUS ELITE**: our own PC, on 20261128-1800, one monitor on DisplayPort.
   Sound works on the ALC897 and over HDMI/DP, and so do Ethernet and a USB keyboard and mouse.
 - **Surface Pro 5**: touch works, but light touches open the search; the pen was not tested. Wi-Fi turns itself
   off on 20261128-1800, also with a USB adapter. The Type Cover types; dragging with its touchpad does not work.
-- **Surface Pro 7**: touch works after boot and dies after a suspend (fix in the next ISO). The Type Cover types,
-  but it counts as a non-alphabetic keyboard, so the on-screen keyboard shows (fix in the next ISO). Brightness
-  works. Battery: the percentage does not show in the status bar (fixed, next ISO). Apps crashed when the
-  on-screen keyboard opened in the live session, and not after the install.
+- **Surface Pro 7**: on 20261130-0804, touch keeps working after a suspend, the built-in microphone records, the Type
+  Cover counts as a keyboard and the apps no longer crash when the on-screen keyboard opens. The accelerometer works; the
+  screen only rotated after `wm fixed-to-user-rotation disabled`, and the battery percentage only showed after turning
+  its switch off and on (both fixed in 20261130-1450, not confirmed). It has no light sensor. The pen was not reported.
+  Brightness works. After one update GRUB stopped at "kernel is too small" (#36).
 - **Surface Go 2**: the pen (with hover) and the touchpad work. Wi-Fi was confirmed with the reporter's own fixes,
   and they also made fixes for sound and brightness; the released ones were not confirmed. One kernel panic
   without logs.
@@ -505,9 +512,9 @@ Notes:
   `.vmx` needs no change. VirtualBox's VMSVGA uses the same driver (vmwgfx and svga).
 - **QEMU/KVM**: our own test VM. Video can freeze the screen with virgl. Without KVM, or with a CPU model
   without SSE4.2, the kernel panics at the start of Android. VirtualBox was not tested.
-- USB webcams: on a PC with a Radeon (model not given), one was found after opening `/dev/video*` by hand and the
-  preview restarted the screen; the fix is in the next ISO
-  ([#15](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/15)).
+- USB webcams: on a PC with a Radeon (model not given), the preview and photos work on 20261130-0804 with `/dev/video*`
+  opened by hand; 20261130-1450 opens it. Recording video in the camera app does not work: the image has no media
+  profiles ([#15](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/15)).
 
 To add or correct a device, open an issue with the model, the ISO and the logs (see
 [Logs and panics](#logs-and-panics)).
