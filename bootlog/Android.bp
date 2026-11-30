@@ -50,6 +50,33 @@ cc_binary {
     ],
 }
 
+// The screen before SurfaceFlinger, on the first start of a system. pc-init runs it from the initrd, so it is
+// static.
+cc_binary {
+    name: "pc-prepare",
+    system_ext_specific: true,
+    static_executable: true,
+    defaults: ["pc_bootlog_defaults"],
+    srcs: [
+        "pc_prepare.cpp",
+        "prepare_scene.cpp",
+    ],
+    static_libs: [
+        "libpc_bootlog",
+        "libpng",
+        "libz",
+    ],
+    required: ["pc-prepare-assets"],
+}
+
+// Made by prepare/make_assets.py.
+prebuilt_etc {
+    name: "pc-prepare-assets",
+    srcs: ["prepare/*.png"],
+    sub_dir: "pc-bootlog/prepare",
+    system_ext_specific: true,
+}
+
 prebuilt_etc {
     name: "pc-bootlog-logo.png",
     src: "logo.png",

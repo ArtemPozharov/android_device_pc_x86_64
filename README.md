@@ -266,16 +266,25 @@ SELinux is permissive. For enforcing, the services' policy lives in system_ext p
 
 ## First start message
 
-A first start (new user data, the live ISO, or the first boot after an update) is black for a long while: the
-system unpacks the compressed APEXes (`apexd`, awaited at `post-fs-data` in `init.rc`) and compiles ART before
-SurfaceFlinger runs and the boot log starts. `pc-init` covers that gap from the initrd, before Android's init:
-after the data is mounted it writes "Preparing the system" and "The first start takes a few minutes." (the
-update's language after an update, English otherwise) and a row of dots that grows every second on `/dev/tty0`,
-with the cursor hidden. The text is drawn again every second, because the graphics driver taking over the
-screen can resize the console and wipe it. With `quiet` the kernel's messages stay off the console meanwhile.
-Once SurfaceFlinger runs the console goes to graphics mode and the boot log takes over. It is text on purpose:
-a framebuffer picture would vanish when the graphics driver (a module) replaces the firmware's screen, and the
-kernel has no fbdev node.
+A first start (new user data, the live ISO, or the first boot after an update) takes a while before
+SurfaceFlinger runs and the boot log starts: the system unpacks the compressed APEXes (`apexd`, awaited at
+`post-fs-data` in `init.rc`) and compiles ART. `pc-init` covers that gap from the initrd, before Android's init, with
+the system's own **`pc-prepare`** (`bootlog/pc_prepare.cpp`): the capybara with a ring turning around it, "Preparing
+the system", the stage, a bar and the last lines of the kernel's log, where Android's init and apexd write too. In
+English, Portuguese or Spanish (the update's language after an update, English otherwise).
+
+- It is a static program, and draws straight on the graphics cards (DRM dumb buffers), on every connected output.
+  The card changes under it: the driver (a module) unplugs the firmware's screen (simpledrm), and `pc-prepare` opens
+  the new card and goes on.
+- The compositor needs to be the card's master. `pc-prepare` is master only while a call needs it, stops for good
+  when init starts the compositor (it reads that in the kernel's log) and only writes to its buffers from then on,
+  until the boot animation starts. drm_hwcomposer also tries again for a moment if the card is busy.
+- The picture (`bootlog/prepare_scene.*`) has no Android or DRM in it. Its images and texts come from
+  `bootlog/prepare/make_assets.py`; run it after changing a text.
+- `pc.prepare=1` on the kernel's command line (edit the GRUB entry with `e`) shows it on any boot, to look at it.
+- Without the program in the system, or when it cannot draw, `pc-init` writes the same message as text on
+  `/dev/tty0`, after putting the console back in text mode: the update screen leaves it in graphics mode, where it
+  draws nothing (this is why the screen was black after an update).
 
 After the first start, the system's compressed APEXes sit decompressed in `/data/apex/decompressed`. When
 the system build changes (a staged update, the installer, a new `system.img`), `pc-init` notes the build in

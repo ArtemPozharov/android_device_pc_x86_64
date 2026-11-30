@@ -52,6 +52,7 @@
 #include <sys/sysmacros.h>
 #include <sys/stat.h>
 #include <sys/statfs.h>
+#include <sys/wait.h>
 #include <termios.h>
 #include <unistd.h>
 
@@ -1343,11 +1344,14 @@ static void drop_stale_decompressed_apexes(void)
 /* ---- the first start's message ------------------------------------------------------------ */
 
 /* A system's first start (no package list yet: new user data, the live ISO, or the first boot of an update)
- * spends minutes unpacking APEXes and compiling ART before Android's boot animation. Drawing a picture would
- * not last: the kernel has no fbdev node and the graphics card's driver, a module, replaces the firmware's
- * screen early on. Text on the console does: the kernel's console moves to the new driver and redraws it.
- * A child keeps the console in text mode until SurfaceFlinger runs, then switches it to graphics mode so
- * nothing repaints over Android (stop_text_console). */
+ * spends minutes unpacking APEXes and compiling ART before Android's boot animation. A child of pc-init shows
+ * that: the system's own pc-prepare (bootlog/pc_prepare.cpp), a static program that draws on the graphics
+ * cards. Its file and its folder of pictures are opened before the fork, as the root moves away meanwhile.
+ * On a system without it (or when it cannot draw) the child writes text on the console, which the kernel moves
+ * to the graphics card's driver when that replaces the firmware's screen; it keeps the console in text mode
+ * until SurfaceFlinger runs, then switches it to graphics mode so nothing repaints over Android. */
+#define PREPARE_PROGRAM ANDROID_ROOT "/system/system_ext/bin/pc-prepare"
+#define PREPARE_ASSETS ANDROID_ROOT "/system/system_ext/etc/pc-bootlog"
 #define FIRST_START_MAX_SECONDS (30 * 60)
 
 static const struct {
@@ -1360,9 +1364,10 @@ static const struct {
 	{ "es", "Preparando el sistema", "El primer inicio tarda unos minutos." },
 };
 
-static int is_first_start(int updated)
+/* pc.prepare=1 on the kernel's command line shows it on any boot, to look at it. */
+static int is_first_start(int updated, const char *cmdline)
 {
-	return updated || access(ANDROID_ROOT "/data/system/packages.xml", F_OK);
+	return updated || strstr(cmdline, " pc.prepare=1") || access(ANDROID_ROOT "/data/system/packages.xml", F_OK);
 }
 
 static int has_surfaceflinger(void)
@@ -1428,13 +1433,53 @@ static void keep_first_start(int fd, size_t t)
 		say("%s stays in text mode: %s", SCREEN_CONSOLE, strerror(errno));
 }
 
+/* Runs pc-prepare until the boot animation; 0 when it did its part. */
+static int run_prepare(int program, int assets)
+{
+	char *const argv[] = { "pc-prepare", update_lang, NULL };
+	char *const envp[] = { NULL };
+	int status = 0;
+	pid_t pid = program < 0 || assets < 0 ? -1 : fork();
+	if (pid == 0) {
+		if (!fchdir(assets))
+			fexecve(program, argv, envp);
+		_exit(127);
+	}
+	while (pid > 0 && waitpid(pid, &status, 0) < 0 && errno == EINTR)
+		;
+	return pid > 0 && WIFEXITED(status) && !WEXITSTATUS(status) ? 0 : -1;
+}
+
+static void show_first_start_text(int quiet);
+
 static void show_first_start(int quiet)
+{
+	int program = open(PREPARE_PROGRAM, O_RDONLY | O_CLOEXEC);
+	int assets = open(PREPARE_ASSETS, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+	if (program >= 0 && assets >= 0 && fork() == 0) {
+		stop_text_console();
+		if (run_prepare(program, assets) && !has_surfaceflinger())
+			show_first_start_text(quiet);
+		_exit(0);
+	}
+	if (program < 0 || assets < 0)
+		show_first_start_text(quiet);
+	else
+		say("first start: pc-prepare shows that the system is being prepared");
+	close(program);
+	close(assets);
+}
+
+static void show_first_start_text(int quiet)
 {
 	int fd = open(SCREEN_CONSOLE, O_RDWR | O_NOCTTY | O_CLOEXEC);
 	if (fd < 0) {
 		stop_text_console();
 		return;
 	}
+	/* The update screen, or pc-prepare, left the console in graphics mode, where it draws no text. */
+	if (ioctl(fd, KDSETMODE, KD_TEXT))
+		say("%s stays in graphics mode: %s", SCREEN_CONSOLE, strerror(errno));
 	size_t t = 0;
 	for (size_t i = 0; i < sizeof FIRST_START_TEXTS / sizeof *FIRST_START_TEXTS; i++)
 		t = strcmp(FIRST_START_TEXTS[i].lang, update_lang) ? t : i;
@@ -1593,7 +1638,7 @@ static int stage1(void)
 	say("system %s (%s), data %s (%s), %d add-ons; starting Android", p.system, p.system_kind, p.data,
 	    p.data_kind, p.addon_count);
 
-	if (is_first_start(updated))
+	if (is_first_start(updated, cmdline))
 		show_first_start(strstr(cmdline, " quiet") != NULL);
 	else
 		stop_text_console();
