@@ -336,7 +336,8 @@ The model and the drawing (`bootlog_model.*`, `bootlog_render.*`) have no Androi
 
 The logs of the last three boots are in `metadata/pc-logs/boot-N/` of the install folder (`pc-init` writes
 the kernel log from the start, `logcat -b all` follows from `post-fs-data`), readable from the PC's other
-system, so a boot that never reaches the screen is still logged. A kernel panic shows
+system, so a boot that never reaches the screen is still logged. They belong to the `system` group, so
+**Diagnostics > Logs > Save logs** puts them in its zip (`boots/`), after the next good start. A kernel panic shows
 the "pc" screen (`kernel/patches/0007`: the reason in plain words, the function it happened in, the process, the
 computer, the last kernel messages in colors and a capybara in ASCII when there is room) and is kept: `efi_pstore` is on, and the next boot copies `/sys/fs/pstore` to the
 crashed boot's `pstore/` and deletes it. On the live ISO the logs go to a folder on the stick's partition.

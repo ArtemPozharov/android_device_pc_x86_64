@@ -27,5 +27,16 @@ save_pstore() {
 	cp /sys/fs/pstore/* "$crashed/pstore/" && rm -f /sys/fs/pstore/*
 }
 
+# The Diagnostics app (system uid) saves these logs in its zip: the folders belong to the system group and
+# pass it on to the files logcat makes later (setgid; its umask leaves them readable by the group).
+share_with_system() {
+	chown -R root:system "$dir"
+	chmod 2750 "$dir" "$dir"/boot-*
+	chmod 0640 "$dir"/boot-*/*.txt* "$dir"/boot-*/boot_id
+	[ -d "$dir/boot-2/pstore" ] && chmod 2750 "$dir/boot-2/pstore" && chmod 0640 "$dir"/boot-2/pstore/*
+} 2>/dev/null
+
 rotate
 save_pstore
+share_with_system
+exit 0
