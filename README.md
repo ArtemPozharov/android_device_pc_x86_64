@@ -394,7 +394,8 @@ build (options in `/vendor/etc/iptsd/iptsd.conf`). iptsd logs to logcat as `ipts
 ## Hardware support
 
 - **Sensors** (`sensors/`, `android.hardware.sensors-service.pc`): the kernel's IIO devices, found by their
-  channels. An accelerometer (with the mount matrix) makes Auto-rotate work on tablets and convertibles,
+  channels. An accelerometer (with the mount matrix) makes Auto-rotate work on tablets and convertibles (WindowManager does not fix the
+  rotation of a PC that has an accelerometer; one without keeps the rotation the user chose),
   and a light sensor feeds adaptive brightness. A PC without them lists no sensors.
 - **Bluetooth**: the stack starts the profiles a PC needs (A2DP source, AVRCP, HFP, HID host, GATT, OPP, PAN);
   LE Audio is off. Controllers without Low Energy work, and the default HAL no longer spins on short rfkill
