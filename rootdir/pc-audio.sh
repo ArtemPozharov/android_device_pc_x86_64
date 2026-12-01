@@ -28,16 +28,26 @@ is_avs_output() {
 }
 
 # VMware's and VirtualBox's emulated sound cards take the audio in bursts and stutter with the HAL's
-# usual ALSA buffer (two periods, about 85 ms): a VM gets four periods of twice the size (#50). The HAL
-# reads these when it opens the card, so setting them here, before anything plays, is in time.
+# usual ALSA buffer (#50). The HAL's buffer is the multiplier times 4096 frames, split in period_count
+# periods; tinyalsa starts a stream once half the buffer is filled, and about that much stays queued, so
+# the margin against a burst is half the buffer. A VM gets four times the buffer (16384 frames, about
+# 170 ms queued) in 8 periods. persist.vendor.pc.audio.period_count and .period_size_multiplier override
+# both, to try other sizes on a host. The HAL reads these when it opens the card, so setting them before
+# anything plays is in time.
 widen_vm_buffer() {
     case "$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null)" in
         "VMware, Inc."|"innotek GmbH"|"Oracle Corporation") ;;
         *) return ;;
     esac
-    setprop ro.hardware.audio.tinyalsa.period_count 4
-    setprop ro.hardware.audio.tinyalsa.period_size_multiplier 2
-    log "virtual machine: ALSA buffer of 4 periods, twice the HAL's size"
+    for _ in $(seq 60); do
+        [ "$(getprop ro.persistent_properties.ready)" = true ] && break
+        sleep 0.5
+    done
+    count=$(getprop persist.vendor.pc.audio.period_count 8)
+    multiplier=$(getprop persist.vendor.pc.audio.period_size_multiplier 4)
+    setprop ro.hardware.audio.tinyalsa.period_count "$count"
+    setprop ro.hardware.audio.tinyalsa.period_size_multiplier "$multiplier"
+    log "virtual machine: ALSA buffer of $count periods, $multiplier times the HAL's size"
 }
 
 find_analog() {
