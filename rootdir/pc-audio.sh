@@ -19,6 +19,19 @@ is_analog() {
     return 1
 }
 
+# VMware's and VirtualBox's emulated sound cards take the audio in bursts and stutter with the HAL's
+# usual ALSA buffer (two periods, about 85 ms): a VM gets four periods of twice the size (#50). The HAL
+# reads these when it opens the card, so setting them here, before anything plays, is in time.
+widen_vm_buffer() {
+    case "$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null)" in
+        "VMware, Inc."|"innotek GmbH"|"Oracle Corporation") ;;
+        *) return ;;
+    esac
+    setprop ro.hardware.audio.tinyalsa.period_count 4
+    setprop ro.hardware.audio.tinyalsa.period_size_multiplier 2
+    log "virtual machine: ALSA buffer of 4 periods, twice the HAL's size"
+}
+
 find_analog() {
     for card in /proc/asound/card[0-9]*; do
         is_analog "$card" && { echo "${card#/proc/asound/card}"; return; }
@@ -92,6 +105,7 @@ publish_mic() {
     log "built-in microphone on $mic"
 }
 
+widen_vm_buffer
 wait_for_cards
 probe_again
 card=$(find_analog)
