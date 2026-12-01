@@ -615,6 +615,9 @@ files and apps dropped on it; the power button set in Settings > System > Power 
 Settings > System > Keyboard has **Show on-screen keyboard**, which opens it even with a physical keyboard connected
 (tablets with a detachable keyboard often report one that is not attached). On a tablet or detachable (SMBIOS chassis
 30 and 32) it starts on (`rootdir/pc-tablet.sh`).
+On a Surface Go, Go 2 or Go 3 (DMI product name) the firmware's PS/2 keyboard, which the machine does not have, is
+released at boot (`rootdir/pc-tablet.sh`), so the on-screen keyboard opens by itself with the Type Cover off. On every
+other PC the i8042 keyboard is left alone: it may be the real one.
 With two or more keyboard languages on, the status bar shows the one in use (EN, PT, RU), next to the other
 chips; Ctrl+Space and Ctrl+Shift+Space change it, and so does a click, which lists the languages with the current one
 marked. In the Single bar it sits on the taskbar and the list opens above it.
