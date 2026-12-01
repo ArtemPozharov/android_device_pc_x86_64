@@ -50,6 +50,10 @@ A POSIX ustar tar. Members, in this order:
 image (system or overlay). An update has exactly kernel, initrd and system; a patch has an overlay and/or a kernel
 and/or an initrd.
 
+`image_size` is never an exact multiple of 256 KiB: the installers up to 20261201 refuse such a package as damaged
+(fixed in PcInstaller df48a0d). `make_update.py` grows an overlay by one block and refuses a system image of that
+size; grow it (`truncate -s +4K`, `resize2fs`) before making both the ISO and the update.
+
 The overlay image's root mirrors the Android root: a file at `system/vendor/bin/hw/x` replaces
 `/system/vendor/bin/hw/x` (and `/vendor/bin/hw/x`). A patch that brings a kernel also brings that kernel's
 modules (`system/vendor/lib/modules/...`).

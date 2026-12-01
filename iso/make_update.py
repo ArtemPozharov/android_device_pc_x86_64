@@ -41,6 +41,11 @@ CHUNK = 1 << 20
 SIGNING_KEY = 'pc-secureboot.key'
 MODULES = 'system/vendor/lib/modules'
 OVERLAY_SLACK = 8 << 20
+# The installers up to 20261201 refuse an image whose size is an exact multiple of their decoder's
+# output buffer (pc-installd's unzstd.c, fixed in PcInstaller df48a0d) as a damaged package. They stay
+# in use until everyone has updated: no package may carry such an image.
+INSTALLER_BUFFER = 256 << 10
+FS_BLOCK = 4 << 10
 
 
 def describe(path):
@@ -93,7 +98,17 @@ def add_initrd(work):
     return {'name': 'initrd.img', 'role': 'initrd', **describe(work / 'initrd.img')}
 
 
+def require_installable_size(image):
+    size = image.stat().st_size
+    if size % INSTALLER_BUFFER:
+        return
+    raise SystemExit(f'{image} is {size} bytes, an exact multiple of {INSTALLER_BUFFER >> 10} KiB: the installed '
+                     f'systems would refuse the package. Grow the image by one block first '
+                     f'(truncate -s +{FS_BLOCK >> 10}K IMG && resize2fs IMG) and make the ISO from it too.')
+
+
 def add_compressed(image, name, role, work):
+    require_installable_size(image)
     packed = work / name
     subprocess.run(['zstd', '-q', '-f', '-T0', '-10', '--long=27', '-o', str(packed), str(image)], check=True)
     image_info = describe(image)
@@ -182,6 +197,15 @@ def label_overlay(image, stage, base):
                    check=True)
 
 
+def grow_past_installer_buffer(image):
+    """mke2fs picks the final size (a small file system gets 1 KiB blocks): checked after it."""
+    size = image.stat().st_size
+    if size % INSTALLER_BUFFER:
+        return
+    os.truncate(image, size + FS_BLOCK)
+    subprocess.run(['resize2fs', str(image)], capture_output=True, check=True)
+
+
 def add_overlay(paths, base, work):
     """The files as an ext4 image whose root mirrors the Android root (system/...), labeled like base."""
     stage = work / 'overlay'
@@ -192,6 +216,7 @@ def add_overlay(paths, base, work):
     size_kib = (tree_bytes(stage) * 11 // 10 + OVERLAY_SLACK) >> 10
     subprocess.run(['mke2fs', '-q', '-t', 'ext4', '-O', '^has_journal', '-L', 'pc-patch', '-d', str(stage),
                     str(image), f'{size_kib}K'], check=True)
+    grow_past_installer_buffer(image)
     own_overlay(image, stage, base)
     label_overlay(image, stage, base)
     shutil.rmtree(stage)
