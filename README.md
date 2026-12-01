@@ -269,6 +269,8 @@ status icons, in the top bar or at the taskbar's end in the single bar layout. A
 menu, a right click (or a long press) opens the menu, the middle button and the wheel go to the app, and passive icons
 and those past the fifth are behind an arrow. `pc-tray` in each container's session feeds PcWayland, which SystemUI
 binds in the person's user (PcWayland's README, "System tray").
+Old X11 apps that only know the XEmbed tray show there too, through `pc-tray-x11`; their menu is the app's own X11
+window, so it does not open next to the icon.
 
 ## First start message
 
@@ -630,7 +632,7 @@ Not started, in rough order:
   every battery's power, temperature or cycle count the way Settings and Battery expect.
 - **Panel self refresh state**: i915 reports it only in debugfs, which apps cannot read.
 - **Custom fan curves point by point** (today: the firmware's, quiet or cool).
-- **Sound from Steam games** in PcWayland (see its README), and the **XEmbed tray** of old X11 apps.
+- **Sound from Steam games** in PcWayland (see its README).
 
 ## Tree
 
