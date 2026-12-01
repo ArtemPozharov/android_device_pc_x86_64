@@ -28,5 +28,8 @@
 /(vendor|system/vendor)/bin/iptsd-check-device u:object_r:iptsd_exec:s0
 /data/vendor/iptsd(/.*)? u:object_r:iptsd_data_file:s0
 
+# Health HAL (health/): AOSP's default one, with its domain.
+/(vendor|system/vendor)/bin/hw/android\.hardware\.health-service\.pc u:object_r:hal_health_default_exec:s0
+
 # Sensors HAL (sensors/).
 /(vendor|system/vendor)/bin/hw/android\.hardware\.sensors-service\.pc u:object_r:hal_sensors_pc_exec:s0

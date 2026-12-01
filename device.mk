@@ -108,7 +108,7 @@ PRODUCT_PACKAGES += \
     com.android.hardware.gatekeeper.nonsecure \
     android.hardware.security.keymint-service \
     com.android.hardware.authsecret \
-    android.hardware.health-service.example \
+    android.hardware.health-service.pc \
     android.hardware.health.storage-service.default \
     com.android.hardware.thermal \
     android.hardware.drm-service-lazy.clearkey \
