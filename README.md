@@ -264,6 +264,12 @@ grants the AVF terminal its permissions. Containers do not depend on it.
 SELinux is permissive. For enforcing, the services' policy lives in system_ext private policy
 (`SYSTEM_EXT_PRIVATE_SEPOLICY_DIRS`), as crosvm and virtmgr need.
 
+**System tray**: the tray icons of Linux apps (StatusNotifierItem: Steam, Qt, GTK and Electron apps) show left of the
+status icons, in the top bar or at the taskbar's end in the single bar layout. A click activates the app or opens its
+menu, a right click (or a long press) opens the menu, the middle button and the wheel go to the app, and passive icons
+and those past the fifth are behind an arrow. `pc-tray` in each container's session feeds PcWayland, which SystemUI
+binds in the person's user (PcWayland's README, "System tray").
+
 ## First start message
 
 A first start (new user data, the live ISO, or the first boot after an update) takes a while before
@@ -624,7 +630,7 @@ Not started, in rough order:
   every battery's power, temperature or cycle count the way Settings and Battery expect.
 - **Panel self refresh state**: i915 reports it only in debugfs, which apps cannot read.
 - **Custom fan curves point by point** (today: the firmware's, quiet or cool).
-- **Linux apps' system tray** and **sound from Steam games** in PcWayland (see its README).
+- **Sound from Steam games** in PcWayland (see its README), and the **XEmbed tray** of old X11 apps.
 
 ## Tree
 
