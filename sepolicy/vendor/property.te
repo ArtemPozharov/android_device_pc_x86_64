@@ -11,3 +11,8 @@ vendor_internal_prop(vendor_iptsd_prop)
 # The PCM of the built-in microphone ("CARD_0_DEV_6"), set by pc-audio.sh; the audio HAL opens it.
 vendor_internal_prop(vendor_pc_audio_prop)
 get_prop(hal_audio_default, vendor_pc_audio_prop)
+
+# The accelerometer's mount matrix for PCs whose driver or ACPI tables give none or a wrong one,
+# set by hand (setprop as root); the sensors HAL reads it.
+vendor_internal_prop(vendor_pc_sensors_prop)
+get_prop(hal_sensors_pc, vendor_pc_sensors_prop)

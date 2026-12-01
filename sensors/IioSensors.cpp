@@ -20,11 +20,13 @@
 
 #include <android-base/file.h>
 #include <android-base/parsedouble.h>
+#include <android-base/properties.h>
 #include <android-base/strings.h>
 #include <log/log.h>
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -85,23 +87,44 @@ std::optional<Channel> findChannel(const std::string& dir, const std::string& ty
 using Matrix = std::array<float, 9>;
 constexpr Matrix kIdentity = {1, 0, 0, 0, 1, 0, 0, 0, 1};
 
-/** The mount matrix ("x1, y1, z1; x2, y2, z2; x3, y3, z3") a driver or ACPI gives, else identity. */
-Matrix readMountMatrix(const std::string& dir) {
-    for (const char* file : {"/in_accel_mount_matrix", "/mount_matrix"}) {
-        std::string text;
-        if (!::android::base::ReadFileToString(dir + file, &text)) continue;
-        Matrix matrix;
-        size_t i = 0;
-        for (const auto& row : ::android::base::Split(::android::base::Trim(text), ";")) {
-            for (const auto& cell : ::android::base::Split(row, ",")) {
-                double value;
-                if (i >= matrix.size() || !::android::base::ParseDouble(::android::base::Trim(cell), &value)) {
-                    return kIdentity;
-                }
-                matrix[i++] = static_cast<float>(value);
+// Overrides the accelerometer's mount matrix, for PCs whose driver or ACPI tables give none or a
+// wrong one (e.g. "0, 1, 0; 1, 0, 0; 0, 0, 1" swaps x and y).
+constexpr const char* kMountMatrixProperty = "persist.vendor.pc.sensors.accel_mount_matrix";
+
+/** A mount matrix written "x1, y1, z1; x2, y2, z2; x3, y3, z3", if the text is one. */
+std::optional<Matrix> parseMountMatrix(const std::string& text) {
+    Matrix matrix;
+    size_t i = 0;
+    for (const auto& row : ::android::base::Split(::android::base::Trim(text), ";")) {
+        for (const auto& cell : ::android::base::Split(row, ",")) {
+            double value;
+            // ParseDouble also takes "nan" and "inf", which SensorService must not get.
+            if (i >= matrix.size() ||
+                !::android::base::ParseDouble(::android::base::Trim(cell), &value) ||
+                !std::isfinite(value)) {
+                return std::nullopt;
             }
+            matrix[i++] = static_cast<float>(value);
         }
-        if (i == matrix.size()) return matrix;
+    }
+    if (i != matrix.size()) return std::nullopt;
+    return matrix;
+}
+
+/** The mount matrix the property sets, else the one the driver or ACPI gives, else identity. */
+Matrix readMountMatrix(const std::string& dir) {
+    std::string text = ::android::base::GetProperty(kMountMatrixProperty, "");
+    if (!text.empty()) {
+        if (auto matrix = parseMountMatrix(text)) {
+            ALOGI("%s: mount matrix from %s: %s", dir.c_str(), kMountMatrixProperty, text.c_str());
+            return *matrix;
+        }
+        ALOGW("ignoring %s: not a 3x3 matrix of finite numbers: %s", kMountMatrixProperty,
+              text.c_str());
+    }
+    for (const char* file : {"/in_accel_mount_matrix", "/mount_matrix"}) {
+        if (!::android::base::ReadFileToString(dir + file, &text)) continue;
+        if (auto matrix = parseMountMatrix(text)) return *matrix;
     }
     return kIdentity;
 }
