@@ -94,9 +94,9 @@ void putHighExtension(BitWriter *bits) {
 
 const std::vector<H264Profile> &getH264Profiles() {
     static const std::vector<H264Profile> kProfiles = {
-            {VAProfileH264High, 100, 0, true, true, true},
-            {VAProfileH264Main, 77, 0, false, true, false},
-            {VAProfileH264ConstrainedBaseline, 66, kConstraintSet1, false, false, false},
+            {VAProfileH264High, 100, 0, true, true, true, 0},
+            {VAProfileH264Main, 77, 0, false, true, false, 1},
+            {VAProfileH264ConstrainedBaseline, 66, kConstraintSet1, false, false, false, 2},
     };
     return kProfiles;
 }

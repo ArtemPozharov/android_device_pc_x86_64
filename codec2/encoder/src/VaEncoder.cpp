@@ -108,7 +108,7 @@ bool VaEncoder::setUp() {
         config_.fps_num = 30;
         config_.fps_den = 1;
     }
-    auto selection = findH264Selection(*device_, config_.rate_mode);
+    auto selection = findH264Selection(*device_, config_.rate_mode, config_.profile);
     if (!selection) {
         ALOGE("the driver has no H.264 encoder for this rate control");
         return false;

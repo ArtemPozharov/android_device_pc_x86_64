@@ -97,6 +97,31 @@ uint32_t alignUpToEven(uint32_t value) {
     return (value + 1) & ~1u;
 }
 
+struct ProfileRow {
+    uint32_t profile;
+    pc_vaenc_profile highest;
+};
+
+constexpr ProfileRow kProfiles[] = {
+        {C2Config::PROFILE_AVC_HIGH, PC_VAENC_PROFILE_BEST},
+        {C2Config::PROFILE_AVC_MAIN, PC_VAENC_PROFILE_MAIN},
+        {C2Config::PROFILE_AVC_CONSTRAINED_BASELINE, PC_VAENC_PROFILE_BASELINE},
+        {C2Config::PROFILE_AVC_BASELINE, PC_VAENC_PROFILE_BASELINE},
+};
+
+std::vector<uint32_t> listProfiles() {
+    std::vector<uint32_t> profiles;
+    for (const ProfileRow &row : kProfiles) profiles.push_back(row.profile);
+    return profiles;
+}
+
+pc_vaenc_profile findProfile(uint32_t profile) {
+    for (const ProfileRow &row : kProfiles) {
+        if (row.profile == profile) return row.highest;
+    }
+    return PC_VAENC_PROFILE_BEST;
+}
+
 }  // namespace
 
 PcEncoderInterface::PcEncoderInterface(const std::shared_ptr<C2ReflectorHelper> &helper,
@@ -175,16 +200,15 @@ PcEncoderInterface::PcEncoderInterface(const std::shared_ptr<C2ReflectorHelper> 
                          .withSetter(Setter<decltype(*mBitrate)>::NonStrictValueWithNoDeps)
                          .build());
 
-    // The library writes High when the driver has it, and its level follows the size and the rate.
-    // The interface says what the stream will say: a request for another profile is refused, and the
-    // level is the one that fits.
+    // The library writes the profile that is asked for, or a lower one the driver has, and its level
+    // follows the size and the rate: the level is the one that fits, whatever is asked for.
     std::vector<uint32_t> levels;
     for (const LevelRow &row : kLevels) levels.push_back(row.level);
     addParameter(DefineParam(mProfileLevel, C2_PARAMKEY_PROFILE_LEVEL)
                          .withDefault(new C2StreamProfileLevelInfo::output(
                                  0u, C2Config::PROFILE_AVC_HIGH,
                                  findLevel(kDefaultWidth, kDefaultHeight, kDefaultFrameRate)))
-                         .withFields({C2F(mProfileLevel, profile).oneOf({C2Config::PROFILE_AVC_HIGH}),
+                         .withFields({C2F(mProfileLevel, profile).oneOf(listProfiles()),
                                       C2F(mProfileLevel, level).oneOf(levels)})
                          .withSetter(ProfileLevelSetter, mSize, mFrameRate)
                          .build());
@@ -251,6 +275,7 @@ PcEncoderConfig PcEncoderInterface::readConfig() const {
     splitFrameRate(mFrameRate->value, &config.fpsNum, &config.fpsDen);
     config.syncFrames = countSyncFrames(mSyncFramePeriod->value, mFrameRate->value);
     config.isPrependHeader = mPrependHeader->value == C2Config::PREPEND_HEADER_TO_ALL_SYNC;
+    config.profile = findProfile(mProfileLevel->profile);
     config.isSyncRequested = mRequestSync->value == C2_TRUE;
     return config;
 }
@@ -282,7 +307,7 @@ C2R PcEncoderInterface::ProfileLevelSetter(bool mayBlock,
                                            const C2P<C2StreamPictureSizeInfo::input> &size,
                                            const C2P<C2StreamFrameRateInfo::output> &frameRate) {
     (void)mayBlock;
-    me.set().profile = C2Config::PROFILE_AVC_HIGH;
+    if (!me.F(me.v.profile).supportsAtAll(me.v.profile)) me.set().profile = C2Config::PROFILE_AVC_HIGH;
     me.set().level = findLevel(size.v.width, size.v.height, frameRate.v.value);
     return C2R::Ok();
 }

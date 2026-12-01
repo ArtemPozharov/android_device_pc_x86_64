@@ -90,6 +90,7 @@ c2_status_t PcEncoder::ensureOpen(const PcEncoderConfig &config) {
     open.fps_num = config.fpsNum;
     open.fps_den = config.fpsDen;
     open.gop = config.syncFrames;
+    open.profile = config.profile;
     pc_vaenc_callbacks callbacks = {.ctx = this, .release = &releaseThunk};
     mEnc = pc_vaenc_open(mRenderNode.c_str(), &open, &callbacks);
     if (mEnc == nullptr) {
@@ -109,6 +110,7 @@ bool PcEncoder::isReopenNeeded(const PcEncoderConfig &config) const {
     // only the sync interval in frames that follows it. The next frame is an IDR frame anyway.
     return mEnc != nullptr && (config.width != mOpened.width || config.height != mOpened.height ||
                                config.rateMode != mOpened.rateMode ||
+                               config.profile != mOpened.profile ||
                                config.syncFrames != mOpened.syncFrames);
 }
 

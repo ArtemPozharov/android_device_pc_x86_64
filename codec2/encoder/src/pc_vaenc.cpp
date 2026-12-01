@@ -24,7 +24,7 @@ namespace {
 
 // What each codec has: HEVC is declared, not written.
 bool queryH264(const VaDevice &device, pc_vaenc_caps *caps) {
-    auto selection = pcvaenc::findH264Selection(device, PC_VAENC_CBR);
+    auto selection = pcvaenc::findH264Selection(device, PC_VAENC_CBR, PC_VAENC_PROFILE_BEST);
     if (!selection) return false;
     caps->is_supported = true;
     caps->is_rgba_input = pcvaenc::hasVideoProcessing(device);

@@ -94,10 +94,12 @@ uint32_t VaDevice::getMinSize() const {
 }
 
 std::optional<H264Selection> findH264Selection(const VaDevice &device,
-                                               enum pc_vaenc_rate_mode rate_mode) {
+                                               enum pc_vaenc_rate_mode rate_mode,
+                                               enum pc_vaenc_profile highest) {
     VADisplay display = device.display();
     for (VAEntrypoint entrypoint : kEntrypoints) {
         for (const H264Profile &profile : getH264Profiles()) {
+            if (profile.rank < highest) continue;
             if (!hasEntrypoint(display, profile.va, entrypoint)) continue;
             VAConfigAttrib attribs[] = {
                     {VAConfigAttribRTFormat, 0},         {VAConfigAttribRateControl, 0},

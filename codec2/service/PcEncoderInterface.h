@@ -29,6 +29,7 @@ struct PcEncoderConfig {
     uint32_t syncFrames = 0;
     // Every sync frame starts with the SPS and PPS.
     bool isPrependHeader = false;
+    pc_vaenc_profile profile = PC_VAENC_PROFILE_BEST;
     bool isSyncRequested = false;
 };
 

@@ -57,9 +57,10 @@ struct H264Selection {
 };
 
 // Whichever of the low power and the normal encoder offers the rate control (or its neighbour:
-// CBR and VBR stand in for each other), with the best profile. Empty when none does.
+// CBR and VBR stand in for each other), with the best profile up to the highest asked for. Empty when none does.
 std::optional<H264Selection> findH264Selection(const VaDevice &device,
-                                               enum pc_vaenc_rate_mode rate_mode);
+                                               enum pc_vaenc_rate_mode rate_mode,
+                                               enum pc_vaenc_profile highest);
 
 // The GPU can convert RGB32 frames to NV12 (VA video processing).
 bool hasVideoProcessing(const VaDevice &device);

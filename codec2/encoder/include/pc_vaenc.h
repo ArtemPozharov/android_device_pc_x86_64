@@ -43,6 +43,13 @@ enum pc_vaenc_rate_mode {
     PC_VAENC_CQP = 2,
 };
 
+/* H.264 profiles. The stream is never of a higher one than asked for; BEST is the driver's highest. */
+enum pc_vaenc_profile {
+    PC_VAENC_PROFILE_BEST = 0,
+    PC_VAENC_PROFILE_MAIN = 1,
+    PC_VAENC_PROFILE_BASELINE = 2,
+};
+
 enum pc_vaenc_format {
     PC_VAENC_NV12 = 0,
     /* Bytes R G B A in memory (Android RGBA_8888). Needs caps.is_rgba_input. */
@@ -87,6 +94,7 @@ struct pc_vaenc_config {
     uint32_t gop;
     /* CQP only: 1 to 51. */
     uint32_t qp;
+    enum pc_vaenc_profile profile;
 };
 
 /*

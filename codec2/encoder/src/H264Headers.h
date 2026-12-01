@@ -23,6 +23,8 @@ struct H264Profile {
     bool is_high;
     bool is_cabac;
     bool is_transform_8x8;
+    // pc_vaenc_profile: 0 is the highest.
+    int rank;
 };
 
 // Best first.
