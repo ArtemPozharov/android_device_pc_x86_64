@@ -408,6 +408,10 @@ build (options in `/vendor/etc/iptsd/iptsd.conf`). iptsd logs to logcat as `ipts
   channels. An accelerometer (with the mount matrix) makes Auto-rotate work on tablets and convertibles (WindowManager does not fix the
   rotation of a PC that has an accelerometer; one without keeps the rotation the user chose),
   and a light sensor feeds adaptive brightness. A PC without them lists no sensors.
+  When the driver or ACPI gives no mount matrix, or a wrong one, `persist.vendor.pc.sensors.accel_mount_matrix`
+  sets it in the sysfs file's format (`x1, y1, z1; x2, y2, z2; x3, y3, z3`, finite numbers), e.g.
+  `setprop persist.vendor.pc.sensors.accel_mount_matrix "0, 1, 0; 1, 0, 0; 0, 0, 1"` swaps x and y; the HAL
+  reads it when it starts. An invalid value is logged and ignored.
 - **Bluetooth**: the stack starts the profiles a PC needs (A2DP source, AVRCP, HFP, HID host, GATT, OPP, PAN);
   LE Audio is off. Controllers without Low Energy work, and the default HAL no longer spins on short rfkill
   reads.

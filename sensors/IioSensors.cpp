@@ -26,6 +26,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -97,8 +98,10 @@ std::optional<Matrix> parseMountMatrix(const std::string& text) {
     for (const auto& row : ::android::base::Split(::android::base::Trim(text), ";")) {
         for (const auto& cell : ::android::base::Split(row, ",")) {
             double value;
+            // ParseDouble also takes "nan" and "inf", which SensorService must not get.
             if (i >= matrix.size() ||
-                !::android::base::ParseDouble(::android::base::Trim(cell), &value)) {
+                !::android::base::ParseDouble(::android::base::Trim(cell), &value) ||
+                !std::isfinite(value)) {
                 return std::nullopt;
             }
             matrix[i++] = static_cast<float>(value);
@@ -116,7 +119,8 @@ Matrix readMountMatrix(const std::string& dir) {
             ALOGI("%s: mount matrix from %s: %s", dir.c_str(), kMountMatrixProperty, text.c_str());
             return *matrix;
         }
-        ALOGW("ignoring %s: not a 3x3 matrix: %s", kMountMatrixProperty, text.c_str());
+        ALOGW("ignoring %s: not a 3x3 matrix of finite numbers: %s", kMountMatrixProperty,
+              text.c_str());
     }
     for (const char* file : {"/in_accel_mount_matrix", "/mount_matrix"}) {
         if (!::android::base::ReadFileToString(dir + file, &text)) continue;
