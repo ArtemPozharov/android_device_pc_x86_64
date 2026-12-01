@@ -8,8 +8,10 @@
 log() { echo "pc-audio: $*" > /dev/kmsg; }
 
 # A card that plays through speakers or a headphone jack: an HD Audio codec that is not HDMI or
-# DisplayPort, or Intel's SOF.
+# DisplayPort, an AC'97 codec (older PCs, and VMware's default ES1371, whose mixer the kernel leaves
+# muted: #50), or Intel's SOF.
 is_analog() {
+    [ -d "$1/codec97#0" ] && return 0
     for codec in "$1"/codec#*; do
         [ -f "$codec" ] && grep -m1 '^Codec:' "$codec" | grep -qviE 'hdmi|displayport' && return 0
     done
