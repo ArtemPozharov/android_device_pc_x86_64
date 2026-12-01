@@ -79,6 +79,9 @@ BOOT_ENTRIES = (
     # Apps, settings and files kept on the stick in LineageOS/userdata.img; the first boot asks its size.
     ('LineageOS (persistent: keep data on the USB stick)', f'pc.live=1 pc.id={LIVE_ID} pc.persist=1 quiet'),
     ('LineageOS (safe graphics)', f'pc.live=1 pc.id={LIVE_ID} nomodeset'),
+    # Laptops with an NVIDIA card next to the integrated GPU: NVIDIA is not supported yet, and with
+    # nouveau on it the system could start on that card and keep restarting its graphics.
+    ('LineageOS (NVIDIA)', f'pc.live=1 pc.id={LIVE_ID} nouveau.modeset=0 quiet'),
     ('LineageOS (debug: serial console, kernel log)',
      f'pc.live=1 pc.id={LIVE_ID} loglevel=7 8250.nr_uarts=4 console=ttyS0,115200'),
     # A PC without serial port: adb over the network (TCP 5555) from boot, without Settings.
