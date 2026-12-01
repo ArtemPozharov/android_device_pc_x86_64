@@ -78,7 +78,6 @@ private:
 
     // One work.
     void processCurrent(const std::unique_ptr<C2Work> &work);
-    void putCsd(const std::unique_ptr<C2Work> &work);
     c2_status_t submitFrame(const std::unique_ptr<C2Work> &work, const PcEncoderConfig &config);
     pc_vaenc_status submitToLibrary(const pc_vaenc_frame &layout, uint64_t index, bool isIdr);
     bool decideIdr(const PcEncoderConfig &config);
@@ -89,6 +88,7 @@ private:
     bool takePackets();
     bool flushPackets();
     c2_status_t deliver(const pc_vaenc_packet &packet);
+    std::shared_ptr<C2StreamInitDataInfo::output> takeCsd(const pc_vaenc_packet &packet);
     c2_status_t fetchBlock(uint32_t size, std::shared_ptr<C2LinearBlock> *block);
     void completeWork(uint64_t index, const FillWork &fillWork);
 
@@ -99,7 +99,6 @@ private:
     pc_vaenc *mEnc = nullptr;
     PcEncoderConfig mOpened;
     uint32_t mBitrate = 0;
-    std::vector<uint8_t> mCsd;
     bool mIsCsdSent = false;
     bool mIsPrependHeader = false;
     bool mIsFailed = false;

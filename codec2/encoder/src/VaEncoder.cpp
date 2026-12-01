@@ -556,6 +556,11 @@ pc_vaenc_status VaEncoder::nextPacket(pc_vaenc_packet *packet) {
     finish(item);
     if (!is_read) return PC_VAENC_ERROR;
 
+    // Drivers write headers of their own from ours: radeonsi turns the 8x8 transform off in the PPS
+    // when the engine has none. What a player needs is what is in the stream.
+    const size_t headers = item.is_key ? countHeaderBytes(packet_) : 0;
+    if (headers > 0) csd_.assign(packet_.begin(), packet_.begin() + static_cast<ptrdiff_t>(headers));
+
     packet->data = packet_.data();
     packet->size = packet_.size();
     packet->timestamp = item.timestamp;

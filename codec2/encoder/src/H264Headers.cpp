@@ -226,4 +226,37 @@ std::vector<uint8_t> buildH264Csd(const std::vector<uint8_t> &sps,
     return out;
 }
 
+namespace {
+
+constexpr uint8_t kNalTypeMask = 0x1f;
+constexpr uint8_t kNalTypeSps = 7;
+constexpr uint8_t kNalTypePps = 8;
+
+bool isStartCode(const std::vector<uint8_t> &data, size_t at) {
+    return at + 3 <= data.size() && data[at] == 0 && data[at + 1] == 0 && data[at + 2] == 1;
+}
+
+// Where the NAL unit after the one at `from` begins, with the zero that makes its start code four
+// bytes. The size when there is none.
+size_t findNextNal(const std::vector<uint8_t> &data, size_t from) {
+    for (size_t at = from; at + 3 <= data.size(); at++) {
+        if (isStartCode(data, at)) return at > from && data[at - 1] == 0 ? at - 1 : at;
+    }
+    return data.size();
+}
+
+}  // namespace
+
+size_t countHeaderBytes(const std::vector<uint8_t> &packet) {
+    size_t at = 0;
+    while (at < packet.size()) {
+        const size_t code = isStartCode(packet, at) ? 3 : 4;
+        if (at + code >= packet.size()) return at;
+        const uint8_t type = packet[at + code] & kNalTypeMask;
+        if (type != kNalTypeSps && type != kNalTypePps) return at;
+        at = findNextNal(packet, at + code);
+    }
+    return at;
+}
+
 }  // namespace pcvaenc

@@ -7,6 +7,7 @@
 // csd.
 #pragma once
 
+#include <stddef.h>
 #include <stdint.h>
 #include <va/va.h>
 
@@ -65,5 +66,8 @@ H264SliceHeader buildH264SliceHeader(const H264Stream &stream, const H264Slice &
 
 // SPS and PPS as a decoder reads them: emulation prevention bytes in.
 std::vector<uint8_t> buildH264Csd(const std::vector<uint8_t> &sps, const std::vector<uint8_t> &pps);
+
+// How many bytes of SPS and PPS an Annex B packet starts with.
+size_t countHeaderBytes(const std::vector<uint8_t> &packet);
 
 }  // namespace pcvaenc

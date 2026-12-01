@@ -26,34 +26,12 @@ constexpr auto kBlockPatience = std::chrono::seconds(2);
 constexpr useconds_t kRetrySleepUs = 1000;
 // The producer's fence (the GPU that drew the frame) is signalled within a frame or two.
 constexpr c2_nsecs_t kFenceTimeoutNs = 1000000000;
-constexpr uint32_t kNalTypeMask = 0x1f;
-constexpr uint32_t kNalSps = 7;
-constexpr uint32_t kNalPps = 8;
 
-bool isStartCode(const uint8_t *data, size_t size, size_t at) {
-    return at + 3 <= size && data[at] == 0 && data[at + 1] == 0 && data[at + 2] == 1;
-}
-
-// Where the next NAL unit begins after the one that starts at `from`, counting the zero that makes
-// its start code four bytes. size when there is none.
-size_t findNextNal(const uint8_t *data, size_t size, size_t from) {
-    for (size_t at = from + 1; at + 3 <= size; at++) {
-        if (isStartCode(data, size, at)) return data[at - 1] == 0 ? at - 1 : at;
-    }
-    return size;
-}
-
-// Annex B: how many bytes of SPS and PPS the packet starts with. The first NAL unit is read first.
-size_t countHeaderBytes(const uint8_t *data, size_t size) {
-    size_t at = 0;
-    while (at < size) {
-        const size_t code = isStartCode(data, size, at) ? 3 : 4;
-        if (at + code >= size) return at;
-        const uint32_t type = data[at + code] & kNalTypeMask;
-        if (type != kNalSps && type != kNalPps) return at;
-        at = findNextNal(data, size, at + code);
-    }
-    return at;
+// What the packet has before the picture: the library gives the headers of a key frame as its csd.
+size_t countHeaderBytes(const pc_vaenc_packet &packet) {
+    const bool isInside = packet.csd_size > 0 && packet.csd_size < packet.size &&
+                          memcmp(packet.data, packet.csd, packet.csd_size) == 0;
+    return isInside ? packet.csd_size : 0;
 }
 
 }  // namespace
@@ -119,10 +97,6 @@ c2_status_t PcEncoder::ensureOpen(const PcEncoderConfig &config) {
               config.height);
         return C2_CORRUPTED;
     }
-    const uint8_t *csd = nullptr;
-    size_t csdSize = 0;
-    pc_vaenc_get_csd(mEnc, &csd, &csdSize);
-    mCsd.assign(csd, csd + csdSize);
     mOpened = config;
     mBitrate = config.bitrate;
     mIsCsdSent = false;
@@ -154,7 +128,6 @@ void PcEncoder::closeEncoder() {
     }
     mHeld.clear();
     mFrames.clear();
-    mCsd.clear();
     mIsCsdSent = false;
     mIsIdrNext = true;
 }
@@ -209,12 +182,11 @@ void PcEncoder::processCurrent(const std::unique_ptr<C2Work> &work) {
     if (err != C2_OK) return endFailed(work, C2_CORRUPTED);
     mIsPrependHeader = config.isPrependHeader;
     applyBitrate(config);
-    putCsd(work);
 
     const bool isEos = (work->input.flags & C2FrameData::FLAG_END_OF_STREAM) != 0;
     const bool isDropped = (work->input.flags & C2FrameData::FLAG_DROP_FRAME) != 0;
-    // The framework queues an empty work at the start to get the csd, and the end of a stream has
-    // none either; a dropped frame (a surface that thins its frames) has nothing to encode.
+    // The framework queues an empty work at the start, and the end of a stream has no frame either; a
+    // dropped frame (a surface that thins its frames) has nothing to encode.
     if (work->input.buffers.empty() || isDropped) {
         if (isEos && !flushPackets()) return endFailed(work, C2_CORRUPTED);
         return fillEmptyWork(work);
@@ -227,18 +199,19 @@ void PcEncoder::processCurrent(const std::unique_ptr<C2Work> &work) {
     if (!mIsCurrentDone && isEos) fillEmptyWork(work);
 }
 
-// The csd goes with the first work that comes, whether it has a frame or not.
-void PcEncoder::putCsd(const std::unique_ptr<C2Work> &work) {
-    if (mIsCsdSent || mCsd.empty()) return;
-    std::unique_ptr<C2StreamInitDataInfo::output> csd =
-            C2StreamInitDataInfo::output::AllocUnique(mCsd.size(), 0u);
+// The csd goes with the first frame and not before: what the driver writes in the stream may differ
+// from what it was given, and only a key frame tells.
+std::shared_ptr<C2StreamInitDataInfo::output> PcEncoder::takeCsd(const pc_vaenc_packet &packet) {
+    if (mIsCsdSent || packet.csd == nullptr || packet.csd_size == 0) return nullptr;
+    std::shared_ptr<C2StreamInitDataInfo::output> csd =
+            C2StreamInitDataInfo::output::AllocShared(packet.csd_size, 0u);
     if (!csd) {
         ALOGE("no memory for the csd");
-        return;
+        return nullptr;
     }
-    memcpy(csd->m.value, mCsd.data(), mCsd.size());
-    work->worklets.front()->output.configUpdate.push_back(std::move(csd));
+    memcpy(csd->m.value, packet.csd, packet.csd_size);
     mIsCsdSent = true;
+    return csd;
 }
 
 c2_status_t PcEncoder::submitFrame(const std::unique_ptr<C2Work> &work,
@@ -347,7 +320,7 @@ bool PcEncoder::flushPackets() {
 // the SPS and PPS the library puts before an IDR frame are left out (the csd has them).
 c2_status_t PcEncoder::deliver(const pc_vaenc_packet &packet) {
     const size_t skip = packet.is_key && !mIsPrependHeader
-                                ? countHeaderBytes(packet.data, packet.size)
+                                ? countHeaderBytes(packet)
                                 : 0;
     const size_t size = skip < packet.size ? packet.size - skip : packet.size;
     const uint8_t *data = skip < packet.size ? packet.data + skip : packet.data;
@@ -364,8 +337,10 @@ c2_status_t PcEncoder::deliver(const pc_vaenc_packet &packet) {
         buffer->setInfo(std::make_shared<C2StreamPictureTypeMaskInfo::output>(
                 0u, C2Config::SYNC_FRAME));
     }
-    auto fillWork = [buffer](const std::unique_ptr<C2Work> &work) {
+    std::shared_ptr<C2StreamInitDataInfo::output> csd = takeCsd(packet);
+    auto fillWork = [buffer, csd](const std::unique_ptr<C2Work> &work) {
         C2FrameData &out = work->worklets.front()->output;
+        if (csd != nullptr) out.configUpdate.push_back(C2Param::Copy(*csd));
         out.flags = static_cast<C2FrameData::flags_t>(work->input.flags &
                                                       C2FrameData::FLAG_END_OF_STREAM);
         out.buffers.clear();
