@@ -280,3 +280,8 @@ PRODUCT_PACKAGES += \
 # local vendor/pc-ndk-local (never pushed): builds without it simply have no ARM translation.
 $(call inherit-product-if-exists, vendor/pc-ndk-local/ndk_translation.mk)
 
+# Chromium "Android Desktop" as the default browser instead of Jelly. Google's APK is fetched into the local
+# vendor/pc-chromium-local by browser/fetch_chromium.sh (never pushed); without it, or without our signing key
+# (PC_CHROMIUM_CERT), the build keeps Jelly.
+$(call inherit-product, device/pc/pc_x86_64/browser/chromium.mk)
+

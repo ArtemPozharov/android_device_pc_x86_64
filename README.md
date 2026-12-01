@@ -17,6 +17,7 @@ an existing partition and booted through GRUB, in the spirit of Android-x86 and 
 | Linux terminal | **Terminal** runs Linux containers (Debian, Ubuntu, Fedora, Arch...) through the root service `pc-containerd`, with an Android shell; Linux apps open as windows through PcWayland |
 | ARM apps | libndk_translation (Berberis) from a local-only vendor folder, arm64 only |
 | Google services | microG by default; a Google apps edition for builders who bring the files themselves |
+| Browser | Chromium "Android Desktop" (Google's snapshot builds, fetched by the builder, signed with our key); Jelly when the fetch or the key is missing |
 | Surface | linux-surface kernel patches, touch screen and pen (iptsd), sensors, Type Cover keyboard, Pro 7 microphones |
 | Updates | **System updates** applies one-file updates and patches to an installed system ([docs/UPDATES.md](docs/UPDATES.md)) |
 | Boot log | `pc-bootlog`: the live log as a terminal instead of the boot animation; runs in QEMU/KVM. Logs of the last boots and kernel panics are kept in the install folder |
@@ -736,6 +737,48 @@ device/pc/pc_x86_64/addons/make_addon.py google --from DIR -o google-apps.zip   
 
 `DIR` holds `product/` and `system_ext/` of an Android 17 x86_64 Google image you own. Google's apps
 may not be redistributed: keep that zip to yourself.
+
+## Default browser
+
+The default browser is Chromium's **Android Desktop** build (`org.chromium.chrome`, desktop UI with a tab
+strip and extensions), from the Chromium project's snapshots
+(`chromium-browser-snapshots/AndroidDesktop_x64`). It replaces LineageOS's Jelly. Google's APK is never in
+git: `browser/fetch_chromium.sh` downloads one pinned snapshot (number, size and sha256 in the script),
+checks it, and puts `Chromium.apk` and a generated `Android.bp` in the local `vendor/pc-chromium-local`
+(outside every repository). `browser/chromium.mk` (inherited by `device.mk`) adds the module `PcChromium`,
+an `android_app_import` in the `product` partition that `overrides` Jelly. Credits and licenses:
+[browser/NOTICE.md](browser/NOTICE.md); the browser lists its third party code at `chrome://credits`.
+
+```sh
+export PC_CHROMIUM_CERT=$HOME/keys/pc-chromium     # path without extension: .x509.pem and .pk8
+device/pc/pc_x86_64/browser/fetch_chromium.sh      # idempotent; offline once Chromium.apk is verified
+```
+
+**The signing key.** Chromium's own APK is signed with Chromium's public debug key, and the build's
+test-keys are public too: anyone could sign an "update" of a browser signed with either. So the build
+re-signs the APK with a dedicated key of ours. Make it once, outside the source tree and outside git:
+
+```sh
+mkdir -p ~/keys && development/tools/make_key ~/keys/pc-chromium '/CN=LineageOS for PCs Chromium/'
+# an empty password, so the build can read pc-chromium.pk8 (Soong cannot ask for one)
+```
+
+Keep a backup of both files (`.pk8` and `.x509.pem`) somewhere safe and never put them in git. Lose the
+key and no installed browser can ever be updated again: Android refuses an update signed by another key.
+Without the pair the script removes the module and the build says "Chromium left out" and keeps Jelly; it
+never signs with test-keys. Only the signature changes; the APK's content stays as Google built it.
+
+Facts for builders: the APK is about 427 MB (`libchrome.so` alone is 282 MB, stored uncompressed as the
+manifest asks), so the system image, the ISO and the update grow by that much. Only `x86_64`. The default
+browser role needs no overlay: the browser role's fallback holder is the only browser in the system
+(`BrowserRoleBehavior`), and the taskbar pins the browser by intent category (`default_workspace_desktop.xml`).
+The desktop UI needs `android.hardware.type.pc`, which this device declares. WebView is unchanged.
+
+What people lose and gain compared with Jelly: no automatic browser updates between our system versions
+(security fixes come with our updates), no Google account sign-in or sync (Chromium has no Google API
+keys), a larger image. They gain a full Chromium engine with extensions, WebRTC and a desktop interface.
+DRM video goes through the system's MediaDrm, so it works only on builds that have Widevine (the
+local-only `vendor/gbos-local`); H.264/AAC go through the system's MediaCodec.
 
 ## Writing the stick
 
