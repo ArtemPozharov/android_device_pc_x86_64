@@ -86,6 +86,7 @@ private:
     void keepConfig(const uint8_t *data, size_t size);
     Feed feedKeptConfig(uint64_t index, uint64_t epoch);
     bool recover(const std::unique_ptr<C2Work> &work);
+    bool isSkipped();
     void finishCurrent(const std::unique_ptr<C2Work> &work, uint64_t index, bool isEos);
     bool drainBridge();
 
@@ -120,6 +121,8 @@ private:
     bool mIsWaitingKey = true;
     bool mIsFailed = false;
     int mFailuresInARow = 0;
+    bool mIsRecovering = false;
+    int mSkippedInARow = 0;
     // The parameter sets, and whether a decoder just opened has yet to be told them.
     std::vector<uint8_t> mConfig;
     bool mIsConfigDue = false;

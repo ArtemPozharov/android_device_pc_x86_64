@@ -36,6 +36,9 @@ constexpr uint64_t kNoIndex = UINT64_MAX;
 // Broken data makes the decoder start again at the next key frame; this many times in a row without a
 // frame is not broken data but a stream, or a driver, that does not work.
 constexpr int kMaxFailuresInARow = 8;
+// Pictures skipped while looking for that key frame. Some streams have none (they refresh a part of the
+// picture at a time): past this the decoder is given what comes.
+constexpr int kMaxSkippedInARow = 300;
 // Parameter sets take a few hundred bytes: past this they are not parameter sets.
 constexpr size_t kMaxConfigBytes = 64 * 1024;
 
@@ -76,6 +79,7 @@ c2_status_t PcDecoder::onStop() {
     mPool.reset();
     mConfig.clear();
     mIsFailed = false;
+    mIsRecovering = false;
     mFailuresInARow = 0;
     return C2_OK;
 }
@@ -224,6 +228,10 @@ void PcDecoder::processCurrent(const std::unique_ptr<C2Work> &work) {
     if (restored != Feed::Done) return endFailedFeed(work, restored);
     const InputSummary input = mTraits.scan(data, size, mIsWaitingKey);
     mIsWaitingKey = input.isWaitingKey;
+    if (!isConfig && isSkipped()) {
+        if (isEos) completeLeftovers(index);
+        return fillEmptyWork(work);
+    }
     expect(index, isConfig ? 0 : input.pictures);
 
     const Feed outcome = input.isFeedable ? feed(index, data, size, epoch) : Feed::Done;
@@ -296,8 +304,17 @@ bool PcDecoder::recover(const std::unique_ptr<C2Work> &work) {
     ALOGW("broken data, starting again at the next key frame");
     completeLeftovers(work->input.ordinal.frameIndex.peeku());
     closeBridge();
+    mIsRecovering = true;
+    mSkippedInARow = 0;
     if (!mIsCurrentDone) fillEmptyWork(work);
     return true;
+}
+
+// The pictures after broken data lean on it: until a key frame they only make the decoder fail again.
+bool PcDecoder::isSkipped() {
+    if (!mIsRecovering) return false;
+    mIsRecovering = mIsWaitingKey && ++mSkippedInARow <= kMaxSkippedInARow;
+    return mIsRecovering;
 }
 
 void PcDecoder::finishCurrent(const std::unique_ptr<C2Work> &work, uint64_t index, bool isEos) {
