@@ -35,6 +35,10 @@ PRODUCT_PACKAGES += \
     vulkan.virtio \
     iHD_drv_video \
     vainfo \
+    pc_radeonsi_drv_video \
+    pc_r600_drv_video \
+    pc_nouveau_drv_video \
+    pc_virtio_gpu_drv_video \
     android.hardware.graphics.allocator-service.minigbm_gbm_mesa \
     mapper.minigbm_gbm_mesa \
     android.hardware.composer.hwc3-service.drm
