@@ -436,7 +436,9 @@ build (options in `/vendor/etc/iptsd/iptsd.conf`). iptsd logs to logcat as `ipts
 - **Audio**: `pc-audio.sh` makes the first analog card card 0 and raises its levels; HD Audio capture uses a
   48 kHz stereo profile with the capture unmuted; SOF cards (Surface Pro 7) get their DMIC microphones.
 - **Camera**: USB webcams through the external camera HAL; minigbm aligns NV12 and YV12 strides, and the
-  camera HAL's SELinux policy finds the gralloc allocator and mapper.
+  camera HAL's SELinux policy finds the gralloc allocator and mapper. `camera/media_profiles_V1_0.xml` gives
+  webcams 100 to 107 a 640x480 recording profile at 30 fps (H.264 and AAC), which a camera app's video mode
+  needs; CameraX builds 720p and 1080p from it on a webcam that has those sizes.
 - **Video**: Codec2 through the AIDL HAL (`media.c2.hal.selection=aidl`) and a seccomp addition for Mesa in
   `media.swcodec`; decoding is in software (see To do). An encoder's input surface (screen recording) comes
   from the framework (`debug.stagefright.c2inputsurface=-1`): there is no OMX to ask for it. `faketouch` is declared so the Play Store lists apps.

@@ -227,6 +227,7 @@ PRODUCT_PACKAGES += \
 PRODUCT_PACKAGES += android.hardware.camera.provider-V1-external-service
 PRODUCT_COPY_FILES += \
     device/pc/pc_x86_64/camera/external_camera_config.xml:$(TARGET_COPY_OUT_VENDOR)/etc/external_camera_config.xml \
+    device/pc/pc_x86_64/camera/media_profiles_V1_0.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_profiles_V1_0.xml \
     frameworks/native/data/etc/android.hardware.camera.external.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.camera.external.xml
 
 # Installer, run from the live ISO: the PcInstaller app and its root service (packages/apps/PcInstaller).
