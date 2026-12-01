@@ -27,6 +27,17 @@ grep -E '^alias (fs-|net-pf-|rtnl-link-|crypto-|nft-|nf-|ipt_|ip6t_|xt_|tcp-|bt-
 for gpu in /sys/bus/pci/drivers/nouveau/0000:*; do
     [ "$(cat "$gpu/class" 2>/dev/null)" = 0x030200 ] && echo "${gpu##*/}" > /sys/bus/pci/drivers/nouveau/unbind
 done
+# Without nouveau (unbound here, or kept off with nouveau.modeset=0) nothing powers that card down, and it
+# stayed on at idle: the laptop ran hot with the fan spinning (#53). Runtime power management lets the PCI
+# core turn the card off while no driver uses it, and the bridge above it with it.
+for gpu in /sys/bus/pci/devices/0000:*; do
+    [ "$(cat "$gpu/vendor" 2>/dev/null)" = 0x10de ] || continue
+    [ "$(cat "$gpu/class" 2>/dev/null)" = 0x030200 ] || continue
+    [ -e "$gpu/driver" ] && continue
+    echo auto > "$gpu/power/control"
+    bridge=$(readlink -f "$gpu/..")
+    [ -w "$bridge/power/control" ] && echo auto > "$bridge/power/control"
+done
 
 # Devices only a module creates, which no uevent asks for: /dev/uinput (Bluetooth remote controls and
 # media keys) and /dev/vhost-net (networking of the Linux terminal's VMs).
