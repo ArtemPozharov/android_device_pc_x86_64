@@ -33,6 +33,11 @@ constexpr useconds_t kRetrySleepUs = 1000;
 // Buffers the pool may hand back that the decoder still reads, tried before giving up for now.
 constexpr int kMaxRejectedBlocks = 8;
 constexpr uint64_t kNoIndex = UINT64_MAX;
+// Broken data makes the decoder start again at the next key frame; this many times in a row without a
+// frame is not broken data but a stream, or a driver, that does not work.
+constexpr int kMaxFailuresInARow = 8;
+// Parameter sets take a few hundred bytes: past this they are not parameter sets.
+constexpr size_t kMaxConfigBytes = 64 * 1024;
 
 // gralloc.h has no decoder usage; this is android.hardware.graphics.common BufferUsage::VIDEO_DECODER,
 // which minigbm turns into BO_USE_HW_VIDEO_DECODER.
@@ -69,7 +74,9 @@ c2_status_t PcDecoder::onInit() {
 c2_status_t PcDecoder::onStop() {
     closeBridge();
     mPool.reset();
+    mConfig.clear();
     mIsFailed = false;
+    mFailuresInARow = 0;
     return C2_OK;
 }
 
@@ -107,6 +114,7 @@ c2_status_t PcDecoder::ensureOpen() {
     }
     mIsWaitingKey = true;
     mIsAllocFatal = false;
+    mIsConfigDue = !mConfig.empty();
     return C2_OK;
 }
 
@@ -211,6 +219,9 @@ void PcDecoder::processCurrent(const std::unique_ptr<C2Work> &work) {
     sendConfigUpdate();
     const uint64_t index = work->input.ordinal.frameIndex.peeku();
     const bool isEos = (work->input.flags & C2FrameData::FLAG_END_OF_STREAM) != 0;
+    if (isConfig) keepConfig(data, size);
+    const Feed restored = isConfig ? Feed::Done : feedKeptConfig(index, epoch);
+    if (restored != Feed::Done) return endFailedFeed(work, restored);
     const InputSummary input = mTraits.scan(data, size, mIsWaitingKey);
     mIsWaitingKey = input.isWaitingKey;
     expect(index, isConfig ? 0 : input.pictures);
@@ -253,12 +264,40 @@ void PcDecoder::endFailedFeed(const std::unique_ptr<C2Work> &work, Feed outcome)
         // A flush or stop wants the thread; the work goes back as one that was not done.
         return failWork(work, C2_NOT_FOUND);
     }
+    if (outcome == Feed::Failed && recover(work)) return;
     const c2_status_t status = outcome == Feed::TimedOut ? C2_TIMED_OUT : C2_CORRUPTED;
     ALOGE("decoding failed (%d), closing the decoder", status);
     mIsFailed = true;
     failAwaiting(status);
     if (!mIsCurrentDone) failWork(work, status);
     closeBridge();
+}
+
+// What the decoder had to be told before the first picture, for when it is opened again: a file gives
+// it once, at its beginning.
+void PcDecoder::keepConfig(const uint8_t *data, size_t size) {
+    mIsConfigDue = false;
+    const bool isKept = std::search(mConfig.begin(), mConfig.end(), data, data + size) != mConfig.end();
+    if (size == 0 || isKept) return;
+    if (mConfig.size() + size > kMaxConfigBytes) mConfig.clear();
+    mConfig.insert(mConfig.end(), data, data + size);
+}
+
+PcDecoder::Feed PcDecoder::feedKeptConfig(uint64_t index, uint64_t epoch) {
+    if (!mIsConfigDue) return Feed::Done;
+    mIsConfigDue = false;
+    return feed(index, mConfig.data(), mConfig.size(), epoch);
+}
+
+// Broken data: the works that wait get no frame, as if the decoder had skipped them, and a new decoder
+// goes on at the next key frame. False when that has been tried enough.
+bool PcDecoder::recover(const std::unique_ptr<C2Work> &work) {
+    if (mIsAllocFatal || ++mFailuresInARow > kMaxFailuresInARow) return false;
+    ALOGW("broken data, starting again at the next key frame");
+    completeLeftovers(work->input.ordinal.frameIndex.peeku());
+    closeBridge();
+    if (!mIsCurrentDone) fillEmptyWork(work);
+    return true;
 }
 
 void PcDecoder::finishCurrent(const std::unique_ptr<C2Work> &work, uint64_t index, bool isEos) {
@@ -355,7 +394,9 @@ void PcDecoder::onFrame(const pc_vadec_event &event, bool isDelivering) {
     // The C2Buffer shares the block's pool data, so the framework's hold on the buffer does not
     // depend on the one in mBlocks; the decoder may drop the frame as soon as it likes.
     pc_vadec_put_frame(mDec, event.id);
-    if (buffer != nullptr) deliver(event.timestamp, buffer);
+    if (buffer == nullptr) return;
+    mFailuresInARow = 0;
+    deliver(event.timestamp, buffer);
 }
 
 // An update for the framework (picture size, output delay, references) rides on a work of its own

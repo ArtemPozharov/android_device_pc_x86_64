@@ -13,6 +13,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include <SimpleC2Interface.h>
 
@@ -82,6 +83,9 @@ private:
     void processCurrent(const std::unique_ptr<C2Work> &work);
     Feed feed(uint64_t index, const uint8_t *data, size_t size, uint64_t epoch);
     void endFailedFeed(const std::unique_ptr<C2Work> &work, Feed outcome);
+    void keepConfig(const uint8_t *data, size_t size);
+    Feed feedKeptConfig(uint64_t index, uint64_t epoch);
+    bool recover(const std::unique_ptr<C2Work> &work);
     void finishCurrent(const std::unique_ptr<C2Work> &work, uint64_t index, bool isEos);
     bool drainBridge();
 
@@ -115,6 +119,10 @@ private:
     uint32_t mOutputDelay = kMaxOutputDelay;
     bool mIsWaitingKey = true;
     bool mIsFailed = false;
+    int mFailuresInARow = 0;
+    // The parameter sets, and whether a decoder just opened has yet to be told them.
+    std::vector<uint8_t> mConfig;
+    bool mIsConfigDue = false;
     bool mIsAllocFatal = false;
     std::optional<ConfigUpdate> mUpdate;
     std::map<uint64_t, Awaiting> mAwaiting;
