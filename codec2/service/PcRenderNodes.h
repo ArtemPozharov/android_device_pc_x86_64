@@ -39,7 +39,4 @@ using PcNodeProbe = std::function<std::optional<PcNodeCaps>(const char *node)>;
  */
 std::optional<PcRenderNode> findRenderNode(const PcNodeProbe &probe);
 
-// The kernel driver of a render node ("amdgpu", "i915"), or nothing when sysfs does not say.
-std::string readDriverName(const std::string &node);
-
 }  // namespace android::pc

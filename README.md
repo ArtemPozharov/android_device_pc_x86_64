@@ -441,8 +441,9 @@ build (options in `/vendor/etc/iptsd/iptsd.conf`). iptsd logs to logcat as `ipts
   needs; CameraX builds 720p and 1080p from it on a webcam that has those sizes.
 - **Video**: Codec2 through the AIDL HAL (`media.c2.hal.selection=aidl`) and a seccomp addition for Mesa in
   `media.swcodec`. The video engine of the GPU decodes H.264, HEVC, VP8, VP9 and AV1 and encodes H.264
-  (`codec2/`, VA-API, no copies); apps get it first on `amdgpu` (tried on a Ryzen 5600G), and on other drivers,
-  such as Intel's, only when they ask for it by name. The software codecs stay. An encoder's input surface (screen recording) comes
+  (`codec2/`, VA-API, no copies); apps get it first, except AV1
+  (its 10-bit streams are not decoded), and the software codecs stay. Tried on a Ryzen 5600G only. `setprop
+  persist.pc.hwvideo 0` and a restart put the software first again. An encoder's input surface (screen recording) comes
   from the framework (`debug.stagefright.c2inputsurface=-1`): there is no OMX to ask for it. `faketouch` is declared so the Play Store lists apps.
 - **Displays**: `drm_hwcomposer` opens every DRM card; the internal screen paces SurfaceFlinger on two screens.
 - **Wake-ups**: `rootdir/pc-wakeup.sh` stops touchpads and wired network cards from waking a sleeping PC; a

@@ -10,10 +10,8 @@
 
 #include <string.h>
 
-#include <algorithm>
-#include <iterator>
-
 #include <C2Config.h>
+#include <cutils/properties.h>
 #include <util/C2InterfaceUtils.h>
 
 #include "PcComponentFactory.h"
@@ -23,24 +21,18 @@ namespace android::pc {
 
 namespace {
 
-// The software codecs are 512 (C2Store.cpp), and a smaller number comes first. Hardware is what apps get
-// for the components, and on the drivers, that were tried; the rest is only picked by name. AV1 stays
-// out: its 10-bit streams have the profile of the 8-bit ones, and the bridge refuses them.
+// The software codecs are 512 (C2Store.cpp), and a smaller number comes first: apps get the hardware.
+// Not AV1's: its 10-bit streams have the profile of the 8-bit ones, and the bridge refuses them, so it is
+// only picked by name. persist.pc.hwvideo=0 (and a restart) puts the software first again, for a PC whose
+// driver turns out not to work.
 constexpr C2Component::rank_t kRankFirst = 128;
-constexpr C2Component::rank_t kRankUntried = 1024;
-constexpr const char *kTriedDrivers[] = {"amdgpu"};
-constexpr const char *kTriedComponents[] = {"c2.pc.avc.decoder", "c2.pc.hevc.decoder",
-                                            "c2.pc.vp9.decoder", "c2.pc.avc.encoder"};
+constexpr C2Component::rank_t kRankLast = 1024;
+constexpr char kSwitch[] = "persist.pc.hwvideo";
+constexpr char kAv1Decoder[] = "c2.pc.av1.decoder";
 
-template <size_t N>
-bool isIn(const char *const (&list)[N], const std::string &name) {
-    return std::find(std::begin(list), std::end(list), name) != std::end(list);
-}
-
-C2Component::rank_t findRank(const std::string &component, const std::string &node) {
-    const bool isTried = isIn(kTriedComponents, component) &&
-                         isIn(kTriedDrivers, readDriverName(node));
-    return isTried ? kRankFirst : kRankUntried;
+C2Component::rank_t findRank(const std::string &component) {
+    const bool isFirst = component != kAv1Decoder && property_get_bool(kSwitch, true);
+    return isFirst ? kRankFirst : kRankLast;
 }
 
 }  // namespace
@@ -146,7 +138,7 @@ std::vector<std::shared_ptr<const C2Component::Traits>> PcComponentStore::listCo
         if (createInterface(factory->getName(), &interface) != C2_OK) continue;
         auto traits = std::make_shared<C2Component::Traits>();
         if (!C2InterfaceUtils::FillTraitsFromInterface(traits.get(), interface)) continue;
-        traits->rank = findRank(factory->getName(), renderNodeFor(*factory)->path);
+        traits->rank = findRank(factory->getName());
         list.push_back(traits);
     }
     return list;
