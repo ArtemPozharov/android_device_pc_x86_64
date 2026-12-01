@@ -40,7 +40,11 @@ BOARD_MESA3D_GALLIUM_DRIVERS := radeonsi r600 iris crocus nouveau virgl svga sof
 BOARD_MESA3D_VULKAN_DRIVERS := amd intel intel_hasvk virtio
 BOARD_MESA3D_BUILD_LIBGBM := true
 BOARD_MESA3D_AMD_USE_LLVM := false
-BOARD_MESA3D_GALLIUM_VA := disabled
+# VA-API for hardware video (radeonsi on AMD; Intel uses iHD_drv_video from intel-media-driver). The drivers
+# are in libgallium_dri.so; aospext links <driver>_drv_video.so to it in vendor/lib64, where libva looks.
+BOARD_MESA3D_GALLIUM_VA := enabled
+BOARD_MESA3D_VIDEO_CODECS := all
+BOARD_LIBVA_DIR := external/libva
 BOARD_MESA3D_MESON_ARGS := \
     -Damd-use-llvm=false \
     -Dmesa-clc=system \

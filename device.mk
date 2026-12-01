@@ -33,6 +33,8 @@ PRODUCT_PACKAGES += \
     vulkan.intel \
     vulkan.intel_hasvk \
     vulkan.virtio \
+    iHD_drv_video \
+    vainfo \
     android.hardware.graphics.allocator-service.minigbm_gbm_mesa \
     mapper.minigbm_gbm_mesa \
     android.hardware.composer.hwc3-service.drm

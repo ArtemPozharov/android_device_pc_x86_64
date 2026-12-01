@@ -70,4 +70,10 @@
   <!-- logd: the system apps of the signed-in user read the logs without a consent dialog (HSUM). -->
   <remove-project name="LineageOS/android_system_logging" />
   <project path="system/logging" name="android_system_logging" remote="pc" revision="pc" groups="pdk" />
+  <!-- Hardware video (VA-API): Intel's VA driver and the codec library Google's desktop Android uses, from AOSP.
+       Neither is in the android-17 manifest; pinned to their newest AOSP commits. -->
+  <project path="external/intel-media-driver" name="platform/external/intel-media-driver" remote="aosp"
+           revision="6dcbb7cdb5d3a325457ef517092c7dcd6a01f142" />
+  <project path="system/desktop/cros-codecs" name="platform/system/cros-codecs" remote="aosp"
+           revision="5ff6d693ffae0b36935b8fc13092c733b4c2646f" />
 </manifest>
