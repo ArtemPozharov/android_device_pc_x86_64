@@ -538,6 +538,15 @@ Notes:
 To add or correct a device, open an issue with the model, the ISO and the logs (see
 [Logs and panics](#logs-and-panics)).
 
+## Battery
+
+`android.hardware.health-service.pc` (`health/`) is AOSP's default health HAL with two changes for ACPI
+batteries. It reads the battery every minute while the PC is awake (a timer that does not wake it from
+sleep): many laptops' firmware sends no event when the charge changes, and the level stayed up to 10
+minutes behind. For batteries that report energy and power only (`energy_now`, `power_now`), it works out
+the charge and the current with the battery's voltage, so Settings and battery usage see the real
+capacity instead of a few mAh.
+
 ## Power
 
 `android.hardware.power-service.pc` (`power/`) is the device's IPower (AIDL V7), in place of AOSP's
@@ -632,8 +641,8 @@ Not started, in rough order:
   (`c2.android.*`); minigbm already has the buffer path for it (`gbm_mesa`'s hardware codec usage).
 - **Separate EPP for performance and efficient cores** (Intel hybrid CPUs): the profiles write the same
   `energy_performance_preference` to every policy; `cpu_core` and `cpu_atom` tell the two kinds apart.
-- **A health HAL of our own**: `android.hardware.health-service.example` reads `power_supply`, but not
-  every battery's power, temperature or cycle count the way Settings and Battery expect.
+- **Battery temperature and cycle count** in the health HAL (`health/`), for batteries that report them in
+  other files.
 - **Panel self refresh state**: i915 reports it only in debugfs, which apps cannot read.
 - **Custom fan curves point by point** (today: the firmware's, quiet or cool).
 - **Sound from Steam games** in PcWayland (see its README).
