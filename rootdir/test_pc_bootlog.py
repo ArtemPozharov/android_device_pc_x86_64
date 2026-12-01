@@ -44,7 +44,7 @@ class ServiceTest(unittest.TestCase):
 
     def test_logcat_writes_into_boot_1_with_a_size_cap(self):
         service = self.block("service pc_bootlog")
-        self.assertIn("/system/bin/logcat -b all -v threadtime -f /metadata/pc-logs/boot-1/logcat.txt", service)
+        self.assertIn("exec logcat -b all -v threadtime -f /metadata/pc-logs/boot-1/logcat.txt", service)
         self.assertIn("-r 4096 -n 3", service)
         self.assertIn("oneshot", service)
 
