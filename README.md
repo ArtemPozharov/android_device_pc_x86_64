@@ -714,6 +714,12 @@ device/pc/pc_x86_64/addons/make_addon.py google --from DIR -o google-apps.zip   
 `DIR` holds `product/` and `system_ext/` of an Android 17 x86_64 Google image you own. Google's apps
 may not be redistributed: keep that zip to yourself.
 
+## Writing the stick
+
+Write the ISO as a disk image (Rufus's DD mode, balenaEtcher, `dd`). Rufus's ISO mode copies the files to an NTFS
+stick (`system.img` is over FAT32's 4 GB): the ISO holds the EFI partition's files in `EFI/BOOT` for it, and its GRUB
+finds the stick by `lineage/install-live.id` when the ISO's UUID is not there.
+
 ## Multiboot sticks (Ventoy)
 
 The ISO also boots as a file on a multiboot stick. In Ventoy's normal mode pc-init looks for our ISO

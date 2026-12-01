@@ -129,7 +129,11 @@ def iso_uuid(stamp):
 
 
 def iso_grub_early_cfg(uuid):
-    return f'search --no-floppy --set=root --fs-uuid {uuid}\nset prefix=($root){ISO_GRUB_PREFIX}\n'
+    """A stick with the ISO's files copied to it (Rufus's ISO mode) has another UUID: its own file finds it.
+    The UUID comes last, so the ISO itself wins; there is no "if" before normal mode."""
+    return (f'search --no-floppy --set=root --file /{live_id_file(FOLDER)}\n'
+            f'search --no-floppy --set=root --fs-uuid {uuid}\n'
+            f'set prefix=($root){ISO_GRUB_PREFIX}\n')
 
 
 def iso_grub_mkimage_args(out, sbat, early_cfg):
@@ -238,14 +242,23 @@ def build_esp_image(sources, image):
         subprocess.run(command, check=True, capture_output=True)
 
 
+def copy_esp_files(sources, tree):
+    """The EFI partition's files in the ISO itself too: Rufus's ISO mode copies files, not efi.img."""
+    for dest, role in ISO_ESP_FILES:
+        (tree / dest).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(sources[role], tree / dest)
+
+
 def build_secure_boot(keys, shim, tree, work, uuid):
-    """Signed GRUBs, shim, MokManager, the builder's key and its help in the live folder and in efi.img."""
+    """Signed GRUBs, shim, MokManager, the builder's key and its help in the live folder, in efi.img and in
+    the ISO's own EFI folder."""
     sources = {**shim, 'der': keys['der'], 'help': work / HELP_NAME,
                'iso_grub': build_signed_grubs(keys, shim['shim'], tree, work, uuid)}
     sources['help'].write_text(HELP_TEXT)
     for name, role in LIVE_FOLDER_FILES:
         shutil.copy(sources[role], tree / FOLDER / name)
     build_esp_image(sources, tree / 'efi.img')
+    copy_esp_files(sources, tree)
 
 
 # ---- the rest ------------------------------------------------------------------------------------------
