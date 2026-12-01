@@ -26,6 +26,7 @@ cc_binary {
         "PcInputFrames.cpp",
         "PcInputScanner.cpp",
         "PcOutputBlocks.cpp",
+        "PcProber.cpp",
         "PcRenderNodes.cpp",
         "main.cpp",
     ],

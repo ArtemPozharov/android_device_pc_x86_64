@@ -10,11 +10,14 @@
 
 #include <string.h>
 
+#include <algorithm>
+
 #include <C2Config.h>
 #include <cutils/properties.h>
 #include <util/C2InterfaceUtils.h>
 
 #include "PcComponentFactory.h"
+#include "PcProber.h"
 #include "PcRenderNodes.h"
 
 namespace android::pc {
@@ -23,11 +26,11 @@ namespace {
 
 // The software codecs are 512 (C2Store.cpp), and a smaller number comes first: apps get the hardware.
 // Not AV1's: its 10-bit streams have the profile of the 8-bit ones, and the bridge refuses them, so it is
-// only picked by name. persist.pc.hwvideo=0 (and a restart) puts the software first again, for a PC whose
+// only picked by name. persist.vendor.pc.hwvideo=0 (and a restart) puts the software first again, for a PC whose
 // driver turns out not to work.
 constexpr C2Component::rank_t kRankFirst = 128;
 constexpr C2Component::rank_t kRankLast = 1024;
-constexpr char kSwitch[] = "persist.pc.hwvideo";
+constexpr char kSwitch[] = "persist.vendor.pc.hwvideo";
 constexpr char kAv1Decoder[] = "c2.pc.av1.decoder";
 
 C2Component::rank_t findRank(const std::string &component) {
@@ -88,8 +91,8 @@ private:
     std::shared_ptr<C2StoreDmaBufUsageInfo> mDmaBufUsageInfo;
 };
 
-PcComponentStore::PcComponentStore()
-    : mReflectorHelper(std::make_shared<C2ReflectorHelper>()),
+PcComponentStore::PcComponentStore(bool isEnabled)
+    : mIsEnabled(isEnabled), mReflectorHelper(std::make_shared<C2ReflectorHelper>()),
       mInterface(std::make_shared<Interface>(mReflectorHelper)) {}
 
 C2String PcComponentStore::getName() const {
@@ -101,12 +104,19 @@ const std::optional<PcRenderNode> &PcComponentStore::renderNodeFor(
     std::lock_guard<std::mutex> lock(mProbeLock);
     auto found = mRenderNodes.find(factory.getName());
     if (found != mRenderNodes.end()) return found->second;
-    const PcNodeProbe probe = [&factory](const char *node) { return factory.probe(node); };
-    found = mRenderNodes.emplace(factory.getName(), findRenderNode(probe)).first;
+    found = mRenderNodes.emplace(factory.getName(), askNode(factory)).first;
     const std::optional<PcRenderNode> &node = found->second;
     ALOGI("%s on the GPU: %s", factory.getLabel(),
           node ? node->path.c_str() : "no render node does it");
     return node;
+}
+
+std::optional<PcRenderNode> PcComponentStore::askNode(const PcComponentFactory &factory) const {
+    if (!mIsEnabled) return std::nullopt;
+    const PcComponentFactoryList &factories = listComponentFactories();
+    const auto found = std::find_if(factories.begin(), factories.end(),
+                                    [&factory](const auto &f) { return f.get() == &factory; });
+    return PcProber::get().ask(static_cast<size_t>(found - factories.begin()));
 }
 
 c2_status_t PcComponentStore::createComponent(C2String name,

@@ -29,7 +29,8 @@ namespace android::pc {
  */
 class PcComponentStore : public C2ComponentStore {
 public:
-    PcComponentStore();
+    /* Not enabled: the service is there, for who waits for it, with no component. */
+    explicit PcComponentStore(bool isEnabled);
     ~PcComponentStore() override = default;
 
     C2String getName() const override;
@@ -57,6 +58,9 @@ private:
     // The render node whose driver can run the component, found once for each component.
     const std::optional<PcRenderNode> &renderNodeFor(const PcComponentFactory &factory) const;
 
+    std::optional<PcRenderNode> askNode(const PcComponentFactory &factory) const;
+
+    const bool mIsEnabled;
     std::shared_ptr<C2ReflectorHelper> mReflectorHelper;
     std::shared_ptr<Interface> mInterface;
     mutable std::mutex mProbeLock;
