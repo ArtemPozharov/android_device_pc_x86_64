@@ -58,6 +58,10 @@ The overlay image's root mirrors the Android root: a file at `system/vendor/bin/
 `/system/vendor/bin/hw/x` (and `/vendor/bin/hw/x`). A patch that brings a kernel also brings that kernel's
 modules (`system/vendor/lib/modules/...`).
 
+A character device 0/0 in the overlay is an overlayfs whiteout: it hides the base's file or folder of the same
+path (`make_update.py patch --remove system/product/app/Jelly`). The patches are lower layers, so a whiteout
+only hides what is below it.
+
 The installed flavor: `gapps` when the running system has the Play Store (`com.android.vending`), `microg`
 when it has microG's GmsCore without it, `none` otherwise. An update of another flavor is refused.
 

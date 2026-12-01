@@ -4,7 +4,7 @@
   make_update.py update OUT.tar --system SYSTEM_IMG --flavor gapps|microg|none [--kernel BZIMAGE]
                  [--version VERSION]
   make_update.py patch OUT.tar --name NAME --description TEXT --base SYSTEM_IMG
-                 [--file PATH ...] [--kernel BZIMAGE] [--initrd] [--version VERSION]
+                 [--file PATH ...] [--remove PATH ...] [--kernel BZIMAGE] [--initrd] [--version VERSION]
 
 A package is one tar: manifest.json, manifest.sig (RSA-SHA256 of manifest.json with the builder's Secure
 Boot key) and the files the manifest lists (docs/UPDATES.md has the format).
@@ -156,7 +156,7 @@ def read_labels(image, entries):
 STAT_COMMAND = 'debugfs: stat '
 STAT_MODE = re.compile(r'Type: (\w+).*?Mode:\s+(\d+)')
 STAT_OWNER = re.compile(r'User:\s+(\d+)\s+Group:\s+(\d+)')
-TYPE_BITS = {'regular': 0o100000, 'directory': 0o040000, 'symlink': 0o120000}
+TYPE_BITS = {'regular': 0o100000, 'directory': 0o040000, 'symlink': 0o120000, 'character': 0o020000}
 
 
 def read_stats(image, entries):
@@ -206,11 +206,35 @@ def grow_past_installer_buffer(image):
     subprocess.run(['resize2fs', str(image)], capture_output=True, check=True)
 
 
-def add_overlay(paths, base, work):
-    """The files as an ext4 image whose root mirrors the Android root (system/...), labeled like base."""
+def require_in_base(base, removed):
+    stats = read_stats(base, [f'/{rel}' for rel in removed])
+    missing = [rel for rel in removed if not stats.get(f'/{rel}')]
+    if missing:
+        raise SystemExit(f'not in {base}: {", ".join(missing)}')
+
+
+def whiteout_overlay(image, removed):
+    """overlayfs whiteouts: a character device 0/0 in the overlay hides the base's file or folder."""
+    # debugfs's mknod takes a name in the current folder, not a path.
+    commands = ''.join(f'cd "/{Path(rel).parent}"\nmknod "{Path(rel).name}" c 0 0\n' for rel in removed)
+    subprocess.run(['debugfs', '-w', '-f', '-', str(image)], input=commands, capture_output=True, text=True,
+                   check=True)
+    stats = read_stats(image, [f'/{rel}' for rel in removed])
+    missing = [rel for rel in removed if not stats.get(f'/{rel}', {}).get('mode', '').startswith('020')]
+    if missing:
+        raise SystemExit(f'no whiteout written for {", ".join(missing)}')
+
+
+def add_overlay(paths, base, work, removed=()):
+    """The files as an ext4 image whose root mirrors the Android root (system/...), labeled like base,
+    with a whiteout for each path removed. The folders that hold a whiteout are staged, so they get the
+    base's owner, mode and label like the others."""
+    require_in_base(base, removed)
     stage = work / 'overlay'
     stage.mkdir()
     stage_files(paths, stage)
+    for rel in removed:
+        (stage / rel).parent.mkdir(parents=True, exist_ok=True)
     image = work / 'overlay.img'
     # ext4 metadata (inode tables, block bitmaps) grows with the content: a tenth more, plus some room.
     size_kib = (tree_bytes(stage) * 11 // 10 + OVERLAY_SLACK) >> 10
@@ -219,6 +243,7 @@ def add_overlay(paths, base, work):
     grow_past_installer_buffer(image)
     own_overlay(image, stage, base)
     label_overlay(image, stage, base)
+    whiteout_overlay(image, removed)
     shutil.rmtree(stage)
     return add_compressed(image, 'overlay.img.zst', 'overlay', work)
 
@@ -259,11 +284,11 @@ def build_update(a, keys, work):
 def build_patch(a, keys, work):
     require_raw(a.base)
     paths = list(a.file) + ([MODULES] if a.kernel else [])
-    files = ([add_overlay(paths, a.base, work)] if paths else []) + \
+    files = ([add_overlay(paths, a.base, work, a.remove)] if paths or a.remove else []) + \
         ([add_kernel(keys, a.kernel, work)] if a.kernel else []) + \
         ([add_initrd(work)] if a.initrd else [])
     if not files:
-        raise SystemExit('a patch needs --file, --kernel or --initrd')
+        raise SystemExit('a patch needs --file, --remove, --kernel or --initrd')
     return {'format': FORMAT, 'type': 'patch', 'version': a.version, 'name': a.name,
             'description': a.description, 'flavor': '', **read_build(a.base), 'files': files}
 
@@ -287,6 +312,7 @@ def parse_args():
     patch.add_argument('--description', required=True)
     patch.add_argument('--base', type=Path, required=True)
     patch.add_argument('--file', action='append', default=[])
+    patch.add_argument('--remove', action='append', default=[])
     patch.add_argument('--kernel', type=Path, nargs='?', const=TOP / 'out/kernel-pc/arch/x86/boot/bzImage')
     patch.add_argument('--initrd', action='store_true')
     patch.add_argument('--version', default=stamp)
