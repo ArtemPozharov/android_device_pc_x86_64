@@ -2,7 +2,7 @@
 // (VA-API), and H.264 encoded through libpc_vaenc. One component for each codec the GPU's driver
 // decodes (c2.pc.avc.decoder, c2.pc.hevc.decoder, c2.pc.vp8.decoder, c2.pc.vp9.decoder,
 // c2.pc.av1.decoder) and one if it encodes H.264 (c2.pc.avc.encoder), in its own store (AIDL
-// IComponentStore/pc). Not in the image until something asks for it in PRODUCT_PACKAGES.
+// IComponentStore/pc).
 cc_binary {
     name: "android.hardware.media.c2-service.pc",
     vendor: true,

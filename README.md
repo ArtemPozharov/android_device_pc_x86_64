@@ -440,7 +440,9 @@ build (options in `/vendor/etc/iptsd/iptsd.conf`). iptsd logs to logcat as `ipts
   webcams 100 to 107 a 640x480 recording profile at 30 fps (H.264 and AAC), which a camera app's video mode
   needs; CameraX builds 720p and 1080p from it on a webcam that has those sizes.
 - **Video**: Codec2 through the AIDL HAL (`media.c2.hal.selection=aidl`) and a seccomp addition for Mesa in
-  `media.swcodec`; decoding is in software (see To do). An encoder's input surface (screen recording) comes
+  `media.swcodec`. The video engine of the GPU decodes H.264, HEVC, VP8, VP9 and AV1 and encodes H.264
+  (`codec2/`, VA-API, no copies); apps get it first on `amdgpu` (tried on a Ryzen 5600G), and on other drivers,
+  such as Intel's, only when they ask for it by name. The software codecs stay. An encoder's input surface (screen recording) comes
   from the framework (`debug.stagefright.c2inputsurface=-1`): there is no OMX to ask for it. `faketouch` is declared so the Play Store lists apps.
 - **Displays**: `drm_hwcomposer` opens every DRM card; the internal screen paces SurfaceFlinger on two screens.
 - **Wake-ups**: `rootdir/pc-wakeup.sh` stops touchpads and wired network cards from waking a sleeping PC; a
@@ -643,9 +645,6 @@ system starts it again) and the taskbar is recreated, so the switch is live afte
 
 Not started, in rough order:
 
-- **Hardware video in apps** (`codec2/`, not in the image yet): a Codec2 service on VA-API with the decoders
-  and an H.264 encoder, zero copy into gralloc buffers. Tried on an AMD Ryzen 5600G (radeonsi); Intel is
-  not tried. Video decodes in software today (`c2.android.*`), and the components rank below it.
 - **Separate EPP for performance and efficient cores** (Intel hybrid CPUs): the profiles write the same
   `energy_performance_preference` to every policy; `cpu_core` and `cpu_atom` tell the two kinds apart.
 - **Battery temperature and cycle count** in the health HAL (`health/`), for batteries that report them in
