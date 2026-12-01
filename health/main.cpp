@@ -35,6 +35,7 @@
 #include <sys/timerfd.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <filesystem>
 #include <optional>
@@ -128,7 +129,12 @@ class PcHealth : public Health {
     }
 
   protected:
-    void UpdateHealthInfo(HealthInfo* info) override { fillFromEnergy(info); }
+    // An old battery's firmware can report more charge left than its full capacity, and the kernel's
+    // capacity then passes 100 (296% on a Dell N5110, #1): the level stays between 0 and 100.
+    void UpdateHealthInfo(HealthInfo* info) override {
+        info->batteryLevel = std::clamp(info->batteryLevel, 0, 100);
+        fillFromEnergy(info);
+    }
 };
 
 }  // namespace
