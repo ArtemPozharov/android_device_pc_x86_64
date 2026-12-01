@@ -1,10 +1,9 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <!-- Copyright (C) 2026 The LineageOS Project
      SPDX-License-Identifier: Apache-2.0
-     The decoders and the encoder of codec2/service. Each ranks below the platform's software component
-     of its codec (the rank is in PcComponentStore.cpp; a rank="N" attribute here overrides it), so
-     nothing changes by default, and each is listed only when the driver of some render node does its
-     work.
+     The decoders and the encoder of codec2/service. Whether one comes before the platform's software
+     component is in PcComponentStore.cpp (a rank="N" attribute here overrides it), and each is listed
+     only when the driver of some render node does its work.
      The limits are the ones of the highest level each component declares (H.264 5.1, HEVC 5.2, VP9 5,
      AV1 5.3; VP8 has no levels, so it takes the VP9 numbers), in 16x16 blocks. Only 8-bit 4:2:0 is
      declared: no HEVC Main 10, VP9 profile 2 or AV1 10-bit. The smallest size is AMD's: radeonsi
@@ -12,7 +11,7 @@
      do is asked of the driver (pc_vadec_query_caps, which narrows the sizes the component accepts) but
      this file is static, so the sizes here are the ceiling; there are no performance points because
      none was measured.
-     The encoder (H.264 High, from pc_vaenc_query on the AMD 5600G): 128x128 to 4096x4096, even sizes.
+     The encoder (H.264, from pc_vaenc_query on the AMD 5600G): 128x128 to 4096x4096, even sizes.
      Its stream says level 5.2 at most, whose frame holds 36864 blocks (4096x2304): the 4096x4096 of the
      size limit is what the driver takes, not a level 5.2 picture. Its blocks per second are the level
      5.2 ones. The bit rates are the library's CBR and VBR (the VBR is the driver's, so a driver
