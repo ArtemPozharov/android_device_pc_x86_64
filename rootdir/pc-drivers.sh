@@ -20,6 +20,14 @@ grep -E '^alias (fs-|net-pf-|rtnl-link-|crypto-|nft-|nf-|ipt_|ip6t_|xt_|tcp-|bt-
 [ -d /sys/module/iwlwifi ] && /system/bin/modprobe -a -d $modules iwlmvm iwldvm iwlmld
 [ -d /sys/module/brcmfmac ] && /system/bin/modprobe -a -d $modules brcmfmac-wcc brcmfmac-cyw brcmfmac-bca
 
+# A laptop's second GPU from NVIDIA, a 3D controller only (PCI class 0x0302: no outputs), draws nothing
+# here, and with nouveau bound it took card0 on the starts where it probed after the integrated GPU:
+# SurfaceFlinger and the composer then crashed over and over (the screen flashing, #27). Without a
+# driver it has no card, and the integrated GPU is the only one.
+for gpu in /sys/bus/pci/drivers/nouveau/0000:*; do
+    [ "$(cat "$gpu/class" 2>/dev/null)" = 0x030200 ] && echo "${gpu##*/}" > /sys/bus/pci/drivers/nouveau/unbind
+done
+
 # Devices only a module creates, which no uevent asks for: /dev/uinput (Bluetooth remote controls and
 # media keys) and /dev/vhost-net (networking of the Linux terminal's VMs).
 /system/bin/modprobe -a -d $modules uinput vhost_net
