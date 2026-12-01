@@ -16,7 +16,15 @@ is_analog() {
         [ -f "$codec" ] && grep -m1 '^Codec:' "$codec" | grep -qviE 'hdmi|displayport' && return 0
     done
     case "$(cat "$1/id")" in sof*) return 0 ;; esac
-    return 1
+    is_avs_output "$1"
+}
+
+# Intel AVS (Chromebooks from Apollo Lake on) makes a card per codec, with no HD Audio codec file, and
+# its probe card takes card 0 with no playback at all (#59): a card of an avs_* driver with a playback
+# PCM that is not HDMI drives the speakers or the headset.
+is_avs_output() {
+    case "$(readlink "/sys/class/sound/${1##*/}/device/driver")" in */avs_*) ;; *) return 1 ;; esac
+    grep -h '^name:' "$1"/pcm*p/info 2>/dev/null | grep -qviE 'hdmi|displayport'
 }
 
 # VMware's and VirtualBox's emulated sound cards take the audio in bursts and stutter with the HAL's
@@ -52,7 +60,8 @@ wait_for_cards() {
 
 wait_for_card0() {
     for _ in $(seq 40); do
-        [ -f /proc/asound/card0/id ] && ls /proc/asound/card0/codec#* >/dev/null 2>&1 && return
+        # An AVS card has its PCMs but no codec file.
+        [ -f /proc/asound/card0/id ] && [ -n "$(ls -d /proc/asound/card0/codec#* /proc/asound/card0/pcm*p 2>/dev/null)" ] && return
         sleep 0.25
     done
 }
@@ -93,14 +102,25 @@ probe_again() {
 }
 
 # On a card with a DSP (SOF) the built-in microphones are their own capture PCM, named DMIC, and not the
-# headset's on device 0 that the audio HAL opens by default: hand the HAL that PCM
-# (vendor.audio.mic.alsa, read each time a stream opens).
+# headset's on device 0 that the audio HAL opens by default; Intel AVS makes them a card of their own,
+# named DMIC (#59). Hand the HAL that PCM (vendor.audio.mic.alsa, read each time a stream opens).
+find_mic() {
+    grep -l '^id: DMIC$' /proc/asound/card0/pcm*c/info 2>/dev/null | head -n 1 | grep . && return
+    for card in /proc/asound/card[0-9]*; do
+        [ "$(cat "$card/id")" = DMIC ] || continue
+        ls -d "$card"/pcm*c 2>/dev/null | head -n 1 | sed 's|$|/info|'
+        return
+    done
+}
+
 publish_mic() {
-    pcm=$(grep -l '^id: DMIC$' /proc/asound/card0/pcm*c/info 2>/dev/null | head -n 1)
+    pcm=$(find_mic)
     [ -n "$pcm" ] || return 0
+    card=${pcm#/proc/asound/card}
+    card=${card%%/*}
     device=${pcm%c/info}
     device=${device##*/pcm}
-    mic="CARD_0_DEV_$device"
+    mic="CARD_${card}_DEV_$device"
     setprop vendor.audio.mic.alsa "$mic"
     log "built-in microphone on $mic"
 }
