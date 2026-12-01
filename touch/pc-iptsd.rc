@@ -11,9 +11,11 @@ on post-fs-data
 on boot
     start pc-iptsd
 
+# wakelock and BLOCK_SUSPEND: /sys/power/wake_lock, held while iptsd starts on a new node (pc-iptsd.sh).
 service pc-iptsd /vendor/bin/pc-iptsd.sh
     user system
-    group system
+    group system wakelock
+    capabilities BLOCK_SUSPEND
     oneshot
     disabled
 

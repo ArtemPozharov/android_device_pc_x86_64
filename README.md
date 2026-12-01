@@ -406,7 +406,9 @@ At boot `touch/pc-iptsd.sh` checks whether the PC is a Surface (DMI vendor), the
 `iptsd-check-device` on every hidraw node and sets `vendor.iptsd.touchscreen` (or
 `vendor.iptsd.touchpad`) to the node it finds. It keeps running (every 3 seconds): after a suspend the MEI
 bus resets and IPTS comes back under a new hidraw name, so a node that is gone is dropped and the new one
-is handed over (iptsd follows IPTS after a resume). `touch/pc-iptsd.rc` (re)starts `iptsd-touchscreen` (or `iptsd-touchpad`) on every change, as the `system` user (the hidraw nodes and `/dev/uinput` are `system`'s), in
+is handed over (iptsd follows IPTS after a resume). A node it has not seen before keeps the PC awake for 15
+seconds (a wake lock with a timeout, once per node): iptsd switches IPTS to its multitouch mode as it starts,
+and a suspend attempt in the middle left the touch screen dead until the next resume (#61). `touch/pc-iptsd.rc` (re)starts `iptsd-touchscreen` (or `iptsd-touchpad`) on every change, as the `system` user (the hidraw nodes and `/dev/uinput` are `system`'s), in
 the `iptsd` SELinux domain. Other PCs skip it at once. Device presets come from
 `/vendor/etc/iptsd/presets`; a `.conf` file dropped in `/data/vendor/iptsd` tunes a device without a new
 build (options in `/vendor/etc/iptsd/iptsd.conf`). iptsd logs to logcat as `iptsd`.
