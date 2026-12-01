@@ -641,9 +641,9 @@ system starts it again) and the taskbar is recreated, so the switch is live afte
 
 Not started, in rough order:
 
-- **Hardware video decoding**: Codec2 on VA-API with Intel's media driver (iHD: H.264, HEVC, VP9, AV1 on
-  Tiger Lake and newer) and Mesa's radeonsi VA-API on AMD. Video decodes in software today
-  (`c2.android.*`); minigbm already has the buffer path for it (`gbm_mesa`'s hardware codec usage).
+- **Hardware video in apps** (`codec2/`, not in the image yet): a Codec2 service on VA-API with the decoders
+  and an H.264 encoder, zero copy into gralloc buffers. Tried on an AMD Ryzen 5600G (radeonsi); Intel is
+  not tried. Video decodes in software today (`c2.android.*`), and the components rank below it.
 - **Separate EPP for performance and efficient cores** (Intel hybrid CPUs): the profiles write the same
   `energy_performance_preference` to every policy; `cpu_core` and `cpu_atom` tell the two kinds apart.
 - **Battery temperature and cycle count** in the health HAL (`health/`), for batteries that report them in
@@ -665,6 +665,7 @@ Not started, in rough order:
 | `rootdir/` | `init.pc.rc`, `ueventd.rc`, fstab and the boot scripts (`pc-drivers`, `pc-modprobe`, `pc-audio`, `pc-wakeup`, `pc-bootlog`) |
 | `terminal/` | KVM detection (`pc-hypervisor.sh`) and default permissions for the AVF terminal |
 | `sensors/`, `lights/` | the sensors HAL (IIO accelerometer and light sensor) and the backlight HAL |
+| `codec2/` | hardware video: `bridge/` (cros-codecs' VA-API decoders behind a C interface), `encoder/` (H.264 on libva) and `service/`, the Codec2 HAL on top of both. `pc_vadec_try` and `pc_vaenc_try` try a driver without it |
 | `touch/` | `pc-iptsd`: iptsd for Surface touch screens and pens |
 | `patches/` | fixes for projects we do not fork, applied by `apply.sh` |
 | `addons/` | `make_addon.py`, the add-on zips (no Google services, Google's apps) |
