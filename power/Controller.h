@@ -59,6 +59,10 @@ constexpr char kBoostFirmwareProp[] = "vendor.pc.power.pl2_firmware";
 // Only for this HAL: the device knobs hold battery values. It outlives a crash of the HAL, not a
 // reboot, and tells the next run that the values it finds are not the kernel's.
 constexpr char kBatteryTunedProp[] = "vendor.pc.power.battery_tuned";
+// What hwp_dynamic_boost and intel_c1_demotion held before the HAL first turned them off: the record
+// that lets a restarted HAL give back the real value. Lives until reboot, like the kernel's state.
+constexpr char kHwpDynamicBoostOriginalProp[] = "vendor.pc.power.hwp_boost_original";
+constexpr char kC1DemotionOriginalProp[] = "vendor.pc.power.c1_demotion_original";
 // The Intel GPU cap in effect, "card0:i915:75" (percent of the original maximum, 100 is no cap), empty without one.
 // `logcat -s PowerPcGpuCap` has the frequencies written.
 constexpr char kGpuCapProp[] = "vendor.pc.power.gpu_cap";

@@ -23,4 +23,6 @@ allow hal_power_pc sysfs_batteryinfo:file w_file_perms;
 
 # Settings' choices in, what this PC can do out.
 get_prop(hal_power_pc, pc_power_settings_prop)
+# battery_tuned and the originals are read back after a restart.
+get_prop(hal_power_pc, vendor_pc_power_prop)
 set_prop(hal_power_pc, vendor_pc_power_prop)

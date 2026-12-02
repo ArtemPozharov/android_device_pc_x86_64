@@ -616,8 +616,14 @@ every `power_supply` uevent:
 | `/sys/class/scsi_host/host*/link_power_management_policy` | `med_power_with_dipm` |
 | `/sys/module/snd_hda_intel/parameters/power_save`, `power_save_controller` | `1`, `Y` |
 | `/sys/bus/pci/devices/*/power/control` | `auto` |
-| `/sys/devices/system/cpu/intel_pstate/hwp_dynamic_boost` | `0` in the `saving` profile and the `balanced` profile on battery; the value found at start in the others (never turned on if it was off). Ideas from the CapivaOS phase 1 policy package shared on Reddit |
-| `/sys/devices/system/cpu/cpuidle/intel_c1_demotion` (intel_idle, CPUs that support it) | same as above: `0` while saving, the value found at start otherwise |
+| `/sys/devices/system/cpu/intel_pstate/hwp_dynamic_boost` | `0` in the `saving` profile and the `balanced` profile on battery; the value found before the first write in the others (never turned on if it was off). Ideas from the CapivaOS phase 1 policy package shared on Reddit |
+| `/sys/devices/system/cpu/cpuidle/intel_c1_demotion` (intel_idle, CPUs that support it) | same as above: `0` while saving, the value found before the first write otherwise |
+
+The value those two held is also kept in `vendor.pc.power.hwp_boost_original` and
+`vendor.pc.power.c1_demotion_original`, set just before the HAL's first write. They last until reboot, like the
+kernel's state, so a HAL that died while saving (crash, `kill -9`) gives back the real value on its next start
+instead of taking the `0` it left as the original. A reboot resets both the kernel and the record. No
+`persist` property or file is needed, so the sepolicy only gained the two names and a `get_prop` for the HAL.
 
 **Intel GPU frequency cap**: the profiles cap the GPU's maximum frequency, as a percentage of its factory
 maximum (RP0, read only, so a cap left by a HAL that died is never taken for the original) and never below its

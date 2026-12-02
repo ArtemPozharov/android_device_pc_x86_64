@@ -37,10 +37,11 @@ std::optional<int> fixedCapOf(const std::vector<std::unique_ptr<ChargeLimiter>>&
 
 Controller::Controller() : tuning_(!GetBoolProperty(kBatteryTunedProp, false)) {
     // intel_pstate's HWP boost raises the clock on every wake up: off while saving.
-    cpuSavings_.emplace_back("hwp dynamic boost", kHwpDynamicBoost);
+    cpuSavings_.emplace_back("hwp dynamic boost", kHwpDynamicBoost,
+                              kHwpDynamicBoostOriginalProp);
     // C1 demotion lets the hardware turn a deep sleep request into C1: off while saving, so the
     // deep states are honored.
-    cpuSavings_.emplace_back("C1 demotion", kC1Demotion);
+    cpuSavings_.emplace_back("C1 demotion", kC1Demotion, kC1DemotionOriginalProp);
 }
 
 void Controller::update(bool devicesChanged) {
