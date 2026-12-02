@@ -439,7 +439,9 @@ build (options in `/vendor/etc/iptsd/iptsd.conf`). iptsd logs to logcat as `ipts
 - **Camera**: USB webcams through the external camera HAL; minigbm aligns NV12 and YV12 strides, and the
   camera HAL's SELinux policy finds the gralloc allocator and mapper. `camera/media_profiles_V1_0.xml` gives
   webcams 100 to 107 a 640x480 recording profile at 30 fps (H.264 and AAC), which a camera app's video mode
-  needs; CameraX builds 720p and 1080p from it on a webcam that has those sizes.
+  needs; CameraX builds 720p and 1080p from it on a webcam that has those sizes. The webcam HAL also lists
+  each frame rate as a fixed range (`patches/hardware/interfaces/0004`): CameraX apps such as Aperture only
+  offer video at a fixed rate, and crashed in video mode without one (#72).
 - **Video**: Codec2 through the AIDL HAL (`media.c2.hal.selection=aidl`) and a seccomp addition for Mesa in
   `media.swcodec`. The video engine of the GPU decodes H.264, HEVC, VP8, VP9 and AV1 and encodes H.264
   (`codec2/`, VA-API, no copies); apps get it first, except AV1
