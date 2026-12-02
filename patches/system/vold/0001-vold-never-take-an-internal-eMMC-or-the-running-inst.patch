@@ -1,0 +1,97 @@
+From 4e21005c4bc0cf1a6c191603fcf220e7c6aa11f5 Mon Sep 17 00:00:00 2001
+From: Mateus Seiboth <mateusseiboth@gmail.com>
+Date: Wed, 2 Dec 2026 17:21:41 -0400
+Subject: [PATCH] vold: never take an internal eMMC or the running install's
+ disk
+
+A PC can have a soldered eMMC and a memory card reader under the same
+mmc_host pattern, so a sysfs pattern cannot tell them apart. When a disk is
+added, ignore it when:
+ - it is an MMC block device whose device/type is not "SD" (an eMMC is "MMC"),
+   or it is an mmcblk boot0, boot1 or rpmb partition;
+ - it is the disk behind /mnt/src, /metadata or /data, the install vold runs on.
+
+Change-Id: I61b6dc539d9296e013a1d4068bd75731b0d4f7a5
+---
+ VolumeManager.cpp | 58 +++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 58 insertions(+)
+
+diff --git a/VolumeManager.cpp b/VolumeManager.cpp
+index 2b42e25..b4fc679 100644
+--- a/VolumeManager.cpp
++++ b/VolumeManager.cpp
+@@ -107,6 +107,60 @@ static const unsigned int kSizeVirtualDisk = 536870912;
+ static const unsigned int kMajorBlockCdrom = 11;
+ static const unsigned int kMajorBlockMmc = 179;
+ 
++// A PC may have a soldered eMMC (the disk it runs from) next to a memory card reader, and both sit
++// under mmc_host in sysfs, so the sysfs pattern of fstab alone cannot tell them apart.
++static const char* kPathSysfs = "/sys";
++static const char* kPathRunningInstall[] = {"/mnt/src", "/metadata", "/data"};
++
++static std::string readSysfsText(const std::string& path) {
++    std::string text;
++    if (!android::base::ReadFileToString(path, &text)) return "";
++    return android::base::Trim(text);
++}
++
++// The hardware partitions of an eMMC (mmcblk0boot0, mmcblk0rpmb) are never a card.
++static bool isMmcHardwarePartition(const std::string& name) {
++    static const char* kSuffixes[] = {"boot0", "boot1", "rpmb"};
++    for (const char* suffix : kSuffixes) {
++        if (android::base::EndsWith(name, suffix)) return true;
++    }
++    return false;
++}
++
++// The MMC card type is "SD" for a memory card and "MMC" for an eMMC chip.
++static bool isRemovableMmc(const std::string& eventPath) {
++    std::string name = android::base::Basename(eventPath);
++    if (!StartsWith(name, "mmcblk")) return true;
++    if (isMmcHardwarePartition(name)) return false;
++    return StartsWith(readSysfsText(kPathSysfs + eventPath + "/device/type"), "SD");
++}
++
++// The sysfs path (/devices/...) of the whole disk behind a file system path, or "" when it has none.
++static std::string readDiskEventPath(const char* path) {
++    struct stat st;
++    if (stat(path, &st) != 0) return "";
++    char resolved[PATH_MAX];
++    std::string link = StringPrintf("%s/dev/block/%u:%u", kPathSysfs, major(st.st_dev), minor(st.st_dev));
++    if (realpath(link.c_str(), resolved) == nullptr) return "";
++    std::string real(resolved);
++    bool isPartition = access((real + "/partition").c_str(), F_OK) == 0;
++    std::string disk = isPartition ? real.substr(0, real.rfind('/')) : real;
++    return disk.substr(strlen(kPathSysfs));
++}
++
++// The disk that holds the running install must never become a public volume (vold would partition it).
++static bool isRunningInstallDisk(const std::string& eventPath) {
++    for (const char* path : kPathRunningInstall) {
++        if (readDiskEventPath(path) == eventPath) return true;
++    }
++    return false;
++}
++
++static bool isDiskAllowed(const std::string& eventPath, unsigned int majorNumber) {
++    if (majorNumber == kMajorBlockMmc && !isRemovableMmc(eventPath)) return false;
++    return !isRunningInstallDisk(eventPath);
++}
++
+ using ScanProcCallback = bool(*)(uid_t uid, pid_t pid, int nsFd, const char* name, void* params);
+ 
+ VolumeManager* VolumeManager::sInstance = NULL;
+@@ -220,6 +274,10 @@ void VolumeManager::handleBlockEvent(NetlinkEvent* evt) {
+         case NetlinkEvent::Action::kAdd: {
+             for (const auto& source : mDiskSources) {
+                 if (source->matches(eventPath)) {
++                    if (!isDiskAllowed(eventPath, major)) {
++                        LOG(INFO) << "Ignoring internal disk at " << eventPath;
++                        break;
++                    }
+                     // For now, assume that MMC and virtio-blk (the latter is
+                     // specific to virtual platforms; see Utils.cpp for details)
+                     // devices are SD, and that everything else is USB
+-- 
+2.56.0
+

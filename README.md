@@ -432,6 +432,12 @@ build (options in `/vendor/etc/iptsd/iptsd.conf`). iptsd logs to logcat as `ipts
   sets it in the sysfs file's format (`x1, y1, z1; x2, y2, z2; x3, y3, z3`, finite numbers), e.g.
   `setprop persist.vendor.pc.sensors.accel_mount_matrix "0, 1, 0; 1, 0, 0; 0, 0, 1"` swaps x and y; the HAL
   reads it when it starts. An invalid value is logged and ignored.
+- **Memory cards and internal eMMC**: `rootdir/fstab.pc` lists `/devices/*/mmc_host/*` for card readers, and an
+  internal eMMC sits under the same path, so a sysfs pattern cannot tell them apart (#85: vold partitioned the
+  disk the PC runs from). Our `system/vold` patch (`patches/system/vold`) ignores a disk when its
+  `/sys/.../device/type` is not `SD` (an eMMC is `MMC`), when it is an `mmcblk*boot0`, `boot1` or `rpmb`, or
+  when it is the disk behind `/mnt/src`, `/metadata` or `/data` (the running install, also a USB stick).
+  Real SD readers keep working on every PC.
 - **Bluetooth**: the stack starts the profiles a PC needs (A2DP source, AVRCP, HFP, HID host, GATT, OPP, PAN);
   LE Audio is off. Controllers without Low Energy work, and the default HAL no longer spins on short rfkill
   reads.
