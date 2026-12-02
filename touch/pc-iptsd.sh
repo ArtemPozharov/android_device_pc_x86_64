@@ -10,6 +10,12 @@
 # switches IPTS to its multitouch mode as it starts, and a suspend attempt in the middle leaves the
 # Management Engine without an answer (SET_MEM_WINDOW -11) and the touch screen dead until the next
 # resume (#61). Once per node, never every round, or the PC would never suspend.
+# The nodes are only checked when the list of HID devices with a hidraw node has changed, and for a few
+# rounds after that (a new node may not pass its first check, for example before ueventd has set its
+# owner). A HID device gets a new number each time it is added, so the list also changes when another
+# device comes back under an old hidraw name. Between changes a round costs one glob, and no
+# iptsd-check-device opens the node iptsd is reading. As long as nothing is found, the nodes are still
+# checked once every ten rounds, so a node that answers late is not missed until the next suspend.
 #   pc-iptsd.sh [SYSFS] [CHECK] [SECONDS]   (default /sys, /vendor/bin/iptsd-check-device and 3)
 sysfs=${1:-/sys}
 check=${2:-/vendor/bin/iptsd-check-device}
@@ -35,8 +41,22 @@ touchscreen=
 touchpad=
 # The nodes of the last round, " hidraw0 hidraw2 ": one missing from it is new.
 known=
+# The HID devices of the last round, the rounds left to check after a change, and the rounds skipped.
+nodes=
+scans=0
+skipped=0
+settle=10
 
 while :; do
+    set -- "$sysfs"/bus/hid/devices/*/hidraw/hidraw*
+    [ "$*" = "$nodes" ] || { nodes=$*; scans=$settle; }
+    if [ "$scans" -eq 0 ]; then
+        skipped=$((skipped + 1))
+        [ -z "$touchscreen$touchpad" ] && [ "$skipped" -ge "$settle" ] && scans=1
+    fi
+    [ "$scans" -gt 0 ] || { sleep "$interval"; continue; }
+    scans=$((scans - 1))
+    skipped=0
     [ -n "$touchscreen" ] && ! is_node "$touchscreen" touchscreen && touchscreen=
     [ -n "$touchpad" ] && ! is_node "$touchpad" touchpad && touchpad=
     present=
