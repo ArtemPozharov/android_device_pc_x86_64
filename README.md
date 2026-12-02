@@ -488,6 +488,7 @@ device yet (it may only be in the next ISO) | ❌ does not work | n/a the PC has
 | Microsoft Surface Pro 7 (i7-1065G7) | ✅ | ✅ | · | ✅ | · | ✅ | ✅ | · | ✅ | ✅ | ⚠️ | ✅ | 🔧 | · | [#28](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/28), [#29](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/29), [#30](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/30), [#31](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/31) |
 | Microsoft Surface Go 2 | ✅ | ✅ | · | 🔧 | ✅ | 🔧 | · | · | ✅ | ✅ | 🔧 | · | · | · | [#2](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/2), [#18](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/18), [#24](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/24) |
 | Microsoft Surface Go 4 (Intel N200) | ✅ | ✅ | 🔧 | ✅ | · | · | 🔧 | ❌ | ⚠️ | ✅ | 🔧 | · | · | ✅ | [#16](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/16), [#17](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/17), [#18](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/18), [#19](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/19), [#20](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/20), [#21](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/21) |
+| Microsoft Surface Laptop Go 2 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | · | ✅ | ✅ | ✅ | · | ✅ | ✅ | · | [#48](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/48) |
 | VMware Workstation 16 (3D acceleration on) | ✅ | 🔧 | · | · | · | · | · | · | · | ⚠️ | · | · | · | · | [#7](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/7), [#22](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/22) |
 | QEMU/KVM (`virtio-vga-gl`, OVMF) | ✅ | ✅ | ⚠️ | · | · | · | · | · | · | · | · | · | · | ✅ | · |
 
@@ -547,6 +548,10 @@ Notes:
 - **Surface Go 4**: touch works, the pen was not reported. The taskbar is missing with the default boot entry and
   shows with the adb debug entry (#21, open). The cameras need a libcamera HAL. The front sensor's "stream stop time
   out" (OV5693 behind an IPU6, also in the Surface Pro 7+ and Pro 8) has a fix in `kernel/patches/0008`, not tested yet.
+- **Surface Laptop Go 2**: multi-touch, the hotkeys, the lid, sound and the camera work, and the battery lasts well.
+  Videos play on the GPU on 20261201-2051. In Call of Duty Mobile the touch screen counts as an external
+  controller (touch works, its on-screen controls hide), and the game stutters for about a minute when the CPU
+  slows down from heat.
 - **VMware**: the screen stays black up to 20261128-1800. The fixes were checked by their author on a patched ISO,
   with mouse and keyboard, and are in 20261130-0804, which also switches VMMouse to a relative mouse, so the
   `.vmx` needs no change. VirtualBox's VMSVGA uses the same driver (vmwgfx and svga).
