@@ -378,6 +378,10 @@ they add as modules. Two sets are left out: `secureboot` (its NX revert changes 
 `CONFIG_EFI_DXE_MEM_ATTRIBUTES`, and Android does not hibernate) and `cameras` (there is no camera HAL
 for IPU3, and it changes ACPI device enumeration on every PC).
 
+The volume buttons of the Intel HID 5-button array (Surface Go and Pro, other tablets) repeat while held:
+`kernel/patches/0009` reports the release the firmware sends instead of a whole key stroke on the press,
+once the array has sent a release, and lets the keys go before a suspend (#63).
+
 Surface keyboard covers (Type Cover) are classified as alphabetic keyboards by a patch in
 `patches/frameworks/native`; the kernel's Intel VMD is built in (`CONFIG_VMD`), so the initrd finds an NVMe
 disk behind Intel RST on Surface, Dell and HP laptops. The Go 2 and Go 4 accelerometer and light sensor
