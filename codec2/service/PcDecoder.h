@@ -49,7 +49,7 @@ protected:
     c2_status_t drain(uint32_t drainMode, const std::shared_ptr<C2BlockPool> &pool) override;
 
 private:
-    enum class Feed { Done, Interrupted, Failed, TimedOut };
+    enum class Feed { Done, Interrupted, Failed };
 
     struct StreamFormat {
         uint32_t codedWidth = 0;

@@ -26,9 +26,10 @@ namespace {
 
 using Clock = std::chrono::steady_clock;
 
-// How long a decode may wait for the framework to give output buffers back before the work fails.
-// A slow display holds a few frames for a few vsyncs; two seconds is far past that.
-constexpr auto kAllocPatience = std::chrono::seconds(2);
+// How often a decode that waits for the app to give output buffers back says so in the log. It waits
+// for as long as the app holds them, as the platform's decoders do: a player keeps frames while it
+// buffers or is paused, and failing then made YouTube start its decoder over and over.
+constexpr auto kStarvedLogEvery = std::chrono::seconds(5);
 constexpr useconds_t kRetrySleepUs = 1000;
 // Buffers the pool may hand back that the decoder still reads, tried before giving up for now.
 constexpr int kMaxRejectedBlocks = 8;
@@ -244,11 +245,10 @@ void PcDecoder::processCurrent(const std::unique_ptr<C2Work> &work) {
 
 // Sends the data unit by unit (the bridge takes a NAL unit or an OBU a call). The bridge answers AGAIN
 // while it has no output buffer: events are taken (they give frames back), and the same data is
-// offered again for as long as anything moves or the patience lasts. Nothing in here waits for
-// anything but a short sleep.
+// offered again until it is taken. Only a flush, a stop or a broken decoder end the wait.
 PcDecoder::Feed PcDecoder::feed(uint64_t index, const uint8_t *data, size_t size,
                                 uint64_t epoch) {
-    Clock::time_point deadline = Clock::now() + kAllocPatience;
+    Clock::time_point nextLog = Clock::now() + kStarvedLogEvery;
     while (size > 0) {
         if (mInterruptEpoch.load() != epoch) return Feed::Interrupted;
         size_t used = 0;
@@ -258,13 +258,13 @@ PcDecoder::Feed PcDecoder::feed(uint64_t index, const uint8_t *data, size_t size
         const int events = takeEvents(true);
         if (events == kEventsFailed || mIsAllocFatal) return Feed::Failed;
         if (used > 0 || events > 0) {
-            deadline = Clock::now() + kAllocPatience;
+            nextLog = Clock::now() + kStarvedLogEvery;
             continue;
         }
-        if (Clock::now() > deadline) {
-            ALOGW("no free output buffer for %lld s, %zu held by the decoder",
-                  static_cast<long long>(kAllocPatience.count()), mBlocks.size());
-            return Feed::TimedOut;
+        if (Clock::now() > nextLog) {
+            ALOGW("waiting for the app to give an output buffer back, %zu held by the decoder",
+                  mBlocks.size());
+            nextLog = Clock::now() + kStarvedLogEvery;
         }
         usleep(kRetrySleepUs);
     }
@@ -277,7 +277,7 @@ void PcDecoder::endFailedFeed(const std::unique_ptr<C2Work> &work, Feed outcome)
         return failWork(work, C2_NOT_FOUND);
     }
     if (outcome == Feed::Failed && recover(work)) return;
-    const c2_status_t status = outcome == Feed::TimedOut ? C2_TIMED_OUT : C2_CORRUPTED;
+    const c2_status_t status = C2_CORRUPTED;
     ALOGE("decoding failed (%d), closing the decoder", status);
     mIsFailed = true;
     failAwaiting(status);
