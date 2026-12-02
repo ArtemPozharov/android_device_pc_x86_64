@@ -261,7 +261,11 @@ PcDecoder::Feed PcDecoder::feed(uint64_t index, const uint8_t *data, size_t size
             deadline = Clock::now() + kAllocPatience;
             continue;
         }
-        if (Clock::now() > deadline) return Feed::TimedOut;
+        if (Clock::now() > deadline) {
+            ALOGW("no free output buffer for %lld s, %zu held by the decoder",
+                  static_cast<long long>(kAllocPatience.count()), mBlocks.size());
+            return Feed::TimedOut;
+        }
         usleep(kRetrySleepUs);
     }
     return Feed::Done;
@@ -377,15 +381,16 @@ int PcDecoder::takeEvents(bool isDelivering) {
 void PcDecoder::onFormat(const pc_vadec_event &event) {
     mFormat.codedWidth = event.coded_width;
     mFormat.codedHeight = event.coded_height;
-    // The frames the decoder can hold before it shows one are what the framework has to allow for,
-    // and the ones it keeps as references are what it has to leave alone. A codec without reordering
-    // shows each frame at once: it holds none before showing, only references.
+    // The frames the decoder keeps as references are what the framework has to leave alone: they are
+    // the output delay it sizes its buffer queue by, for every codec. With 0 for VP8 and VP9 the queue
+    // had 4 buffers, VP9 keeps up to 8 references, and the decoder starved (#62). Only a reordering
+    // codec also holds frames before showing them (mOutputDelay, the wait in retireStale).
     const uint32_t references = std::min(event.min_frames, kMaxOutputDelay);
     mOutputDelay = mTraits.isReordering ? references : 0;
 
     ConfigUpdate update = {
             C2StreamPictureSizeInfo::output(0u, event.display_width, event.display_height),
-            C2PortActualDelayTuning::output(mOutputDelay),
+            C2PortActualDelayTuning::output(references),
             C2StreamMaxReferenceCountTuning::output(0u, references),
     };
     std::vector<std::unique_ptr<C2SettingResult>> failures;

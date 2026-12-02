@@ -8,6 +8,8 @@
 
 #include "PcOutputBlocks.h"
 
+#include <atomic>
+#include <cinttypes>
 #include <vector>
 
 #include <C2AllocatorGralloc.h>
@@ -18,6 +20,26 @@ namespace android::pc {
 namespace {
 
 constexpr uint32_t kNv12 = 0x3231564e;  // DRM_FORMAT_NV12
+constexpr uint64_t kModLinear = 0;                      // DRM_FORMAT_MOD_LINEAR
+constexpr uint64_t kModInvalid = 0x00ffffffffffffffull;  // DRM_FORMAT_MOD_INVALID
+
+// The decoder's blocks are always linear: minigbm allocates VIDEO_DECODER buffers with
+// GBM_BO_USE_LINEAR. A driver that allocates without modifiers (Mesa's iris) says "invalid", the
+// implicit layout, and Intel's iHD then wrote the frame tiled into a linear buffer (#62). It is told
+// linear, which is what the buffer is.
+uint64_t findModifier(uint64_t modifier) {
+    return modifier == kModInvalid ? kModLinear : modifier;
+}
+
+// One line per new layout (size and modifier), for the logs of a driver that shows a broken picture.
+void logLayout(const pc_vadec_buffer &out, uint64_t reported) {
+    static std::atomic<uint64_t> last{0};
+    const uint64_t key = (uint64_t{out.width} << 40) ^ (uint64_t{out.height} << 20) ^ reported;
+    if (last.exchange(key) == key) return;
+    ALOGI("NV12 %ux%u modifier 0x%" PRIx64 " (gralloc 0x%" PRIx64 "), strides %u/%u, offsets %u/%u",
+          out.width, out.height, out.modifier, reported, out.stride[0], out.stride[1],
+          out.offset[0], out.offset[1]);
+}
 
 bool readLayout(buffer_handle_t imported, const GrallocMeta &meta, pc_vadec_buffer *out) {
     GraphicBufferMapper &mapper = GraphicBufferMapper::get();
@@ -35,7 +57,7 @@ bool readLayout(buffer_handle_t imported, const GrallocMeta &meta, pc_vadec_buff
         return false;
     }
     out->fd = imported->data[0];
-    out->modifier = modifier;
+    out->modifier = findModifier(modifier);
     out->width = meta.width;
     out->height = meta.height;
     out->id = id;
@@ -43,6 +65,7 @@ bool readLayout(buffer_handle_t imported, const GrallocMeta &meta, pc_vadec_buff
         out->offset[i] = planes[i].offsetInBytes;
         out->stride[i] = planes[i].strideInBytes;
     }
+    logLayout(*out, modifier);
     return true;
 }
 

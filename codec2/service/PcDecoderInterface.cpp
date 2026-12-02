@@ -35,13 +35,12 @@ PcDecoderInterface::PcDecoderInterface(const std::shared_ptr<C2ReflectorHelper> 
     noInputLatency();
     noTimeStretch();
 
-    // How many frames the decoder holds before it shows the first one. It is raised to the stream's
-    // real need when the bridge reports the format; until then the worst case, so the framework never
-    // sizes its buffer queue below what the first frames need. A codec that shows a frame as soon as
-    // its data is decoded holds none.
+    // The output delay is what the framework sizes its buffer queue by (CCodecBufferChannel: delay + 4
+    // + ...): the frames the decoder holds as references, which every codec has, VP8 and VP9 too. It is
+    // set to the stream's real need when the bridge reports the format; until then the worst case, so
+    // the queue is never below what the first frames need.
     addParameter(DefineParam(mActualOutputDelay, C2_PARAMKEY_OUTPUT_DELAY)
-                         .withDefault(new C2PortActualDelayTuning::output(
-                                 traits.isReordering ? kMaxOutputDelay : 0))
+                         .withDefault(new C2PortActualDelayTuning::output(kMaxOutputDelay))
                          .withFields({C2F(mActualOutputDelay, value).inRange(0, kMaxOutputDelay)})
                          .withSetter(Setter<decltype(*mActualOutputDelay)>::StrictValueWithNoDeps)
                          .build());
