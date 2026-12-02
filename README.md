@@ -549,7 +549,7 @@ Notes:
   shows with the adb debug entry (#21, open). The cameras need a libcamera HAL. The front sensor's "stream stop time
   out" (OV5693 behind an IPU6, also in the Surface Pro 7+ and Pro 8) has a fix in `kernel/patches/0008`, not tested yet.
 - **Surface Laptop Go 2**: multi-touch, the hotkeys, the lid, sound and the camera work, and the battery lasts well.
-  Videos play on the GPU on 20261201-2051. In Call of Duty Mobile the touch screen counts as an external
+  Videos play well in the YouTube app, the browser and from files. In Call of Duty Mobile the touch screen counts as an external
   controller (touch works, its on-screen controls hide), and the game stutters for about a minute when the CPU
   slows down from heat.
 - **VMware**: the screen stays black up to 20261128-1800. The fixes were checked by their author on a patched ISO,
