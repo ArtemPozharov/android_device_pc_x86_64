@@ -472,6 +472,7 @@ device yet (it may only be in the next ISO) | ❌ does not work | n/a the PC has
 | Dell Vostro 3420 (i5-1235U, MX550) | ⚠️ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ | 🔧 | · | ✅ | · | ✅ | ✅ | ✅ | [#27](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/27) |
 | HP 255 15.6 G10 (Ryzen 5 7520U, Radeon 610M) | 🔧 | ✅ | · | ❌ | 🔧 | · | · | · | · | · | · | · | · | · | [#12](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/12) |
 | HP 14s (14s-cf3062tu) | ✅ | ✅ | · | · | · | · | 🔧 | 🔧 | · | ⚠️ | · | · | · | · | [PcDiagnostics#1](https://github.com/mateusseiboth/android_packages_apps_PcDiagnostics/issues/1) |
+| HP Chromebook x360 11 G2 EE (Celeron N4000, UHD 600) | ✅ | ✅ | ✅ | ✅ | · | ✅ | · | ✅ | ✅ | ⚠️ | · | ✅ | ✅ | · | [#84](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/84) |
 | Lenovo IdeaPad (Ryzen 7 5700U) | ✅ | ✅ | 🔧 | ✅ | ✅ | · | · | ❌ | · | · | · | · | · | · | · |
 | Lenovo E73z (4th gen Core i5) | ✅ | ✅ | · | ✅ | ✅ | · | · | ❌ | · | · | · | · | · | · | [#9](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/9) |
 | Lenovo ThinkPad E15 Gen 4 (Intel) | ✅ | ✅ | · | ❌ | · | · | · | · | · | · | · | · | · | · | [#2](https://github.com/mateusseiboth/android_device_pc_x86_64/issues/2) |
@@ -508,6 +509,8 @@ Notes:
 - **HP 14s**: installed on ext4, on 20261128-1800. The built-in microphone (ALC236) and the webcam were not found; the
   fixes are in 20261130-0804 and 20261130-1450. Ctrl+Space changes the language of the on-screen keyboard only. The
   System update entry in Settings opened the Play services screen (fixed in 20261130-1450).
+- **HP Chromebook x360 11 G2 EE**: 20261201-2051 (Google apps edition). The touchpad registers input only when
+  pressed, not on a light touch.
 - **Lenovo IdeaPad**: brightness works too. Video restarted the screen before 20261128-1800 (YV12 on Radeon).
   The integrated webcam is seen by the kernel, but no app finds a camera.
 - **Lenovo E73z**: windows went white when a text field was clicked, and copying files from a phone over USB
