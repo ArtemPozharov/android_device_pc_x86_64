@@ -1,0 +1,31 @@
+From 8d65d7f041a3771c39eab40424e6d290a95a68d8 Mon Sep 17 00:00:00 2001
+From: Mateus Seiboth <mateusseiboth@gmail.com>
+Date: Wed, 2 Dec 2026 09:08:53 -0400
+Subject: [PATCH] microG: SafetyNet and DroidGuard on by default
+
+YouTube stopped after exactly 60 seconds on the microG edition: with
+DroidGuard and SafetyNet off its playback attestation (po-token) fails.
+Turned on, it played past 100 seconds on the owner's AMD PC. People
+should not have to find the switches in microG's settings.
+---
+ GmsCore/microg.xml | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/GmsCore/microg.xml b/GmsCore/microg.xml
+index 06d25a4..b4872fe 100644
+--- a/GmsCore/microg.xml
++++ b/GmsCore/microg.xml
+@@ -4,8 +4,8 @@
+     <boolean name="gcm_enable_mcs_service" value="false" />
+     <boolean name="auth_manager_trust_google" value="true" />
+     <boolean name="auth_manager_visible" value="true" />
+-    <boolean name="safetynet_enabled" value="false" />
+-    <boolean name="droidguard_enabled" value="false" />
++    <boolean name="safetynet_enabled" value="true" />
++    <boolean name="droidguard_enabled" value="true" />
+     <boolean name="location_wifi_mls" value="true" />
+     <boolean name="location_wifi_moving" value="true" />
+     <boolean name="location_wifi_learning" value="true" />
+-- 
+2.56.1
+

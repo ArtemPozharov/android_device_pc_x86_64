@@ -725,7 +725,9 @@ in the `ro.product.cpu.abilist*` properties. ARM executables run through binfmt_
 The public build has microG (GmsCore, GsfProxy, FakeStore) and F-Droid from
 [LineageOS for microG's vendor/partner_gms](https://github.com/lineageos4microg/android_vendor_partner_gms);
 its `vendorsetup.sh` downloads the APKs and checks their signatures. LineageOS 24 lets only microG's
-GmsCore spoof Google's signature (`MicrogUtils`).
+GmsCore spoof Google's signature (`MicrogUtils`). SafetyNet and DroidGuard are on from the start
+(`patches/vendor/partner_gms/0001`): with them off, YouTube's playback check failed and videos stopped after
+60 seconds.
 
 **Google apps edition.** A builder with the files can build with Google's apps instead: the optional,
 local-only `vendor/gbos-local` (made by the builder from a GoogleBook OS image they own, never published)
