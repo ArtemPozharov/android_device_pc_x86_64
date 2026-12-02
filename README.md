@@ -68,6 +68,7 @@ two that live outside the Android tree).
 | [PcWayland](https://github.com/mateusseiboth/android_packages_apps_PcWayland) | Runs Linux apps as windows of their own (Wayland and X11 with GPU acceleration, sound). |
 | [PcPrint](https://github.com/mateusseiboth/android_packages_apps_PcPrint) | **Printers and scanners**: prints to network and USB printers without drivers, scans with eSCL scanners. |
 | [PcDisks](https://github.com/mateusseiboth/android_packages_apps_PcDisks) | **Disks**: partitions, mounting, formatting, labels and disk health. |
+| [PcNetwork](https://github.com/mateusseiboth/android_packages_apps_PcNetwork) | **Network manager**: per app, block Wi-Fi, mobile data, Ethernet, VPN, everything or the background, limit download and upload, and watch which domains each app connects to (blocking one for an app or for all). Reached from Settings > Network & internet and each app's info page. |
 | [PcRemote](https://github.com/mateusseiboth/android_packages_apps_PcRemote) | **Remote desktop**: lets another computer connect to this one by RDP, switched on in Settings. |
 | [PcAdBlock](https://github.com/mateusseiboth/android_packages_apps_PcAdBlock) | **Ad blocking** for every app, from block lists you add by URL (Settings > Network & internet). |
 | [PcRoot](https://github.com/mateusseiboth/android_packages_apps_PcRoot) | **Root access**, off by default: `su`, the root service and a root manager (Settings > System > Root access). |

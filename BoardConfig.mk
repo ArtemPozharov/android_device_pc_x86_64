@@ -61,6 +61,7 @@ SYSTEM_EXT_PRIVATE_SEPOLICY_DIRS += packages/apps/PcDisks/daemon/sepolicy/privat
 # Ad blocking and root access: their domains and file contexts.
 SYSTEM_EXT_PRIVATE_SEPOLICY_DIRS += packages/apps/PcAdBlock/daemon/sepolicy/private
 SYSTEM_EXT_PRIVATE_SEPOLICY_DIRS += packages/apps/PcRoot/daemon/sepolicy/private
+SYSTEM_EXT_PRIVATE_SEPOLICY_DIRS += packages/apps/PcNetwork/sepolicy/private
 # Platform-side policy of our own system_ext pieces (the boot log runs as bootanim; Settings sets the
 # power properties). Public: types vendor policy also names (the Power HAL reads those properties).
 SYSTEM_EXT_PUBLIC_SEPOLICY_DIRS += device/pc/pc_x86_64/sepolicy/public

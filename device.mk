@@ -284,6 +284,10 @@ PRODUCT_PACKAGES += \
 PRODUCT_PACKAGES += \
     PcAdBlock \
     PcRoot
+# Network manager (packages/apps/PcNetwork): per-app blocks, bandwidth limits and the connection monitor, in
+# Settings > Network & internet and each app's info page.
+PRODUCT_PACKAGES += \
+    PcNetwork
 
 # ARM (arm64) apps through Google's libndk_translation native bridge. Proprietary, so it lives in the
 # local vendor/pc-ndk-local (never pushed): builds without it simply have no ARM translation.
