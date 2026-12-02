@@ -217,6 +217,10 @@ PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.hardware.bluetooth.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.bluetooth.xml \
     frameworks/native/data/etc/android.hardware.bluetooth_le.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.bluetooth_le.xml
 
+# Touchpad calibration (touch/idc): libgestures reads gestureProp.* from the device's IDC file.
+PRODUCT_COPY_FILES += \
+    device/pc/pc_x86_64/touch/idc/Vendor_04f3_Product_009a.idc:$(TARGET_COPY_OUT_VENDOR)/usr/idc/Vendor_04f3_Product_009a.idc
+
 # Touch screens and pens of Surface devices with Intel IPTS: iptsd (external/iptsd, our fork of
 # linux-surface's) turns the raw data of the kernel's IPTS and ITHC drivers into touches through uinput.
 # pc-iptsd.sh finds the touch screen's hidraw node at boot (touch/); other PCs skip it.
