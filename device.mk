@@ -69,7 +69,8 @@ PRODUCT_VENDOR_PROPERTIES += ro.vendor.hwc.use_overlay_planes=0
 PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.hardware.vulkan.level-1.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.vulkan.level.xml \
     frameworks/native/data/etc/android.hardware.vulkan.version-1_3.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.vulkan.version.xml \
-    frameworks/native/data/etc/android.software.opengles.deqp.level-latest.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.software.opengles.deqp.level.xml
+    frameworks/native/data/etc/android.software.opengles.deqp.level-latest.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.software.opengles.deqp.level.xml \
+    device/pc/pc_x86_64/vulkan/pc-no-vulkan.xml:$(TARGET_COPY_OUT_VENDOR)/etc/pc-no-vulkan.xml
 
 # Boot: androidboot.hardware=pc
 PRODUCT_COPY_FILES += \
@@ -122,7 +123,8 @@ PRODUCT_PACKAGES += \
     android.hardware.health.storage-service.default \
     com.android.hardware.thermal \
     android.hardware.drm-service-lazy.clearkey \
-    vulkan.pc
+    vulkan.pc \
+    pc-vulkan-probe
 
 # SurfaceFlinger's client target in BGRA_8888 (DRM ARGB8888): every KMS driver scans it out, while
 # virtio-gpu (QEMU/KVM) refuses RGBA_8888 framebuffers and the screen stays black.

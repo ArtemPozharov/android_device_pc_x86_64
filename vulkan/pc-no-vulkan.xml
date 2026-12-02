@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Laid over the Vulkan feature files by pc-drivers.sh when no GPU runs Vulkan. -->
+<permissions>
+    <unavailable-feature name="android.hardware.vulkan.level" />
+    <unavailable-feature name="android.hardware.vulkan.version" />
+</permissions>

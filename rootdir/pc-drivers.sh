@@ -39,6 +39,15 @@ for gpu in /sys/bus/pci/devices/0000:*; do
     [ -w "$bridge/power/control" ] && echo auto > "$bridge/power/control"
 done
 
+# The system tells apps the GPU runs Vulkan. On a GPU no Mesa Vulkan driver runs (an Intel HD 3000, older
+# than Mesa's Intel drivers) Chromium believed it, failed to start its GPU process on Vulkan and closed
+# (#1). Without a Vulkan GPU the features go away, and apps draw with OpenGL ES.
+if ! /system/bin/timeout 10 /vendor/bin/pc-vulkan-probe; then
+    for feature in level version; do
+        mount -o bind,ro /vendor/etc/pc-no-vulkan.xml /vendor/etc/permissions/android.hardware.vulkan.$feature.xml
+    done
+fi
+
 # Devices only a module creates, which no uevent asks for: /dev/uinput (Bluetooth remote controls and
 # media keys) and /dev/vhost-net (networking of the Linux terminal's VMs).
 /system/bin/modprobe -a -d $modules uinput vhost_net
