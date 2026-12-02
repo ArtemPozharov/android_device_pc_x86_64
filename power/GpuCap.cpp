@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <map>
 #include <vector>
 
 namespace pc::power {
@@ -22,6 +23,7 @@ struct Control {
     std::string driver;
     std::string maxPath;
     std::string minPath;
+    std::string rp0Path;  // the factory maximum, read only
 };
 
 bool isCardName(const std::string& name) {
@@ -36,25 +38,28 @@ std::string driverOf(const std::string& card) {
 }
 
 Control controlOf(const std::string& card, const std::string& driver, const std::string& dir,
-                  const char* maxName, const char* minName) {
-    return {android::base::Basename(card), driver, dir + "/" + maxName, dir + "/" + minName};
+                  const char* maxName, const char* minName, const char* rp0Name) {
+    return {android::base::Basename(card), driver, dir + "/" + maxName, dir + "/" + minName,
+            dir + "/" + rp0Name};
 }
 
-// i915: gt/gtN/rps_max_freq_mhz, or the older gt_max_freq_mhz beside the card.
+// i915: gt/gtN/rps_max_freq_mhz, or the older gt_max_freq_mhz beside the card. RP0 is the read only
+// rps_RP0_freq_mhz / gt_RP0_freq_mhz next to them.
 std::vector<Control> i915Controls(const std::string& card) {
     std::vector<Control> controls;
     for (const std::string& gt : listDir(card + "/gt")) {
         if (!android::base::StartsWith(gt, "gt")) continue;
         controls.push_back(controlOf(card, "i915", card + "/gt/" + gt, "rps_max_freq_mhz",
-                                     "rps_min_freq_mhz"));
+                                     "rps_min_freq_mhz", "rps_RP0_freq_mhz"));
     }
     if (controls.empty()) {
-        controls.push_back(controlOf(card, "i915", card, "gt_max_freq_mhz", "gt_min_freq_mhz"));
+        controls.push_back(controlOf(card, "i915", card, "gt_max_freq_mhz", "gt_min_freq_mhz",
+                                     "gt_RP0_freq_mhz"));
     }
     return controls;
 }
 
-// xe: the PCI device's tileN/gtN/freq0/max_freq.
+// xe: the PCI device's tileN/gtN/freq0/max_freq, with the read only rp0_freq beside it.
 std::vector<Control> xeControls(const std::string& card) {
     std::vector<Control> controls;
     const std::string device = card + "/device";
@@ -63,7 +68,7 @@ std::vector<Control> xeControls(const std::string& card) {
         for (const std::string& gt : listDir(device + "/" + tile)) {
             if (!android::base::StartsWith(gt, "gt")) continue;
             controls.push_back(controlOf(card, "xe", device + "/" + tile + "/" + gt + "/freq0",
-                                         "max_freq", "min_freq"));
+                                         "max_freq", "min_freq", "rp0_freq"));
         }
     }
     return controls;
@@ -91,6 +96,15 @@ bool readMhz(const std::string& path, int* mhz) {
     return android::base::ParseInt(readValue(path), mhz);
 }
 
+// The value percentages count from and the maximum gives back: the hardware's own RP0, which no cap
+// of ours (this run's or a dead one's) can change. Only when the GPU shows none, the first maximum
+// seen, which is the best that can be had.
+int referenceOf(std::map<std::string, int>& references, const Control& control, int current) {
+    int rp0 = 0;
+    if (readMhz(control.rp0Path, &rp0) && rp0 > 0) return references[control.maxPath] = rp0;
+    return references.emplace(control.maxPath, current).first->second;
+}
+
 }  // namespace
 
 std::string GpuCap::apply(int percent) {
@@ -98,8 +112,7 @@ std::string GpuCap::apply(int percent) {
     for (const Control& control : findControls()) {
         int current = 0;
         if (!readMhz(control.maxPath, &current)) continue;
-        // The first value seen is the one to give back; never a value this code wrote.
-        const int original = originals_.emplace(control.maxPath, current).first->second;
+        const int original = referenceOf(references_, control, current);
         int min = 0;
         readMhz(control.minPath, &min);
         const int target = percent >= 100 ? original : std::max(min, original * percent / 100);
@@ -114,13 +127,13 @@ std::string GpuCap::apply(int percent) {
 }
 
 void GpuCap::restore() {
-    for (const auto& [path, original] : originals_) {
+    for (const auto& [path, original] : references_) {
         if (!exists(path)) continue;
         writeValue(path, std::to_string(original));
         __android_log_print(ANDROID_LOG_INFO, kGpuCapTag, "%s max back to %d MHz", path.c_str(),
                             original);
     }
-    originals_.clear();
+    references_.clear();
 }
 
 }  // namespace pc::power

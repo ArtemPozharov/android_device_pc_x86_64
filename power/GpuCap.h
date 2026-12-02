@@ -12,8 +12,8 @@ constexpr char kGpuCapTag[] = "PowerPcGpuCap";
 
 class GpuCap {
   public:
-    // Caps every Intel GPU's maximum frequency to percent of the value it had before (100 gives that
-    // value back), never below its minimum. Returns what is in effect as "card0:i915:75" for each
+    // Caps every Intel GPU's maximum frequency to percent of its factory maximum (RP0; the value found
+    // when the GPU has none), 100 gives that maximum back, never below its minimum. Returns what is in effect as "card0:i915:75" for each
     // GPU, comma separated; empty without an Intel GPU whose frequency can be set.
     std::string apply(int percent);
 
@@ -21,7 +21,7 @@ class GpuCap {
     void restore();
 
   private:
-    std::map<std::string, int> originals_;  // maxPath -> value before the first cap
+    std::map<std::string, int> references_;  // maxPath -> RP0, or the first value seen without one
 };
 
 }  // namespace pc::power
