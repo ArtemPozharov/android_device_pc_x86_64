@@ -71,6 +71,13 @@ android_app_import {
     name: "PcChromium",
     apk: "Chromium.apk",
     certificate: ":PcChromiumCertificate",
+    // The <uses-library android:required="false"> of the APK's manifest: the build checks they match.
+    optional_uses_libs: [
+        "androidx.window.extensions",
+        "com.android.extensions.xr",
+        "android.ext.adservices",
+        "androidx.window.sidecar",
+    ],
     overrides: ["Jelly"],
     product_specific: true,
 }
