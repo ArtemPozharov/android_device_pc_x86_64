@@ -959,7 +959,8 @@ Super GRUB2 and the like) pass `iso-scan/filename=${iso_path}` instead, naming t
 
 ## Screenshots
 
-Taken in QEMU/KVM at 1920x1080 from the live ISO.
+Taken in QEMU/KVM at 1920x1080: the boot log, panic and first boot from the live ISO; the desktop, app list and login
+screen from a system installed and updated to 20261203-1052, in Brazilian Portuguese.
 
 ![Boot log with the live logcat.](docs/screenshots/01-bootlog.png)
 
@@ -973,9 +974,13 @@ The kernel panic screen (a panic asked for with SysRq).
 
 First boot.
 
-![Desktop after setup.](docs/screenshots/03-desktop.png)
+![Desktop.](docs/screenshots/03-desktop.png)
 
-Desktop after setup.
+The desktop.
+
+![App list.](docs/screenshots/04-apps.png)
+
+The app list, from the search button of the task bar.
 
 ![Login screen of an installed system.](docs/screenshots/08-login.png)
 
