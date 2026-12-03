@@ -26,10 +26,11 @@ constexpr size_t kMaxPending = 512;
 
 int takeControlSocket(const std::string& path) {
 #ifdef __ANDROID__
-    int fd = android_get_control_socket("pc_modemd");
-    if (fd >= 0) {
-        listen(fd, 4);
-        return fd;
+    // init made and bound the socket (pc-modemd.rc); listening is ours to do.
+    int controlFd = android_get_control_socket("pc_modemd");
+    if (controlFd >= 0) {
+        listen(controlFd, 4);
+        return controlFd;
     }
 #endif
     int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
