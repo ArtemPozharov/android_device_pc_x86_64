@@ -489,6 +489,35 @@ build (options in `/vendor/etc/iptsd/iptsd.conf`). iptsd logs to logcat as `ipts
   (its 10-bit streams are not decoded), and the software codecs stay. Tried on a Ryzen 5600G only. `setprop
   persist.vendor.pc.hwvideo 0` turns the video engine off (only the software codecs stay), at once and after restarts. An encoder's input surface (screen recording) comes
   from the framework (`debug.stagefright.c2inputsurface=-1`): there is no OMX to ask for it. `faketouch` is declared so the Play Store lists apps.
+- **Mobile data and GPS** (`modem/`): the LTE/GNSS modem built into many business laptops (Dell DW5829e and
+  DW5820e, Lenovo, HP and Foxconn T77W968 and the other Qualcomm X20/X55 modules, Sierra EM7xxx, Quectel EM12).
+  One root daemon, `pc-modemd`, owns the modem, because two processes on `/dev/cdc-wdmN` would fight over MBIM
+  transactions. It finds the modem in sysfs (a USB device with a `cdc_mbim` or `qmi_wwan` interface, its
+  `cdc-wdmN`, `wwanN` and serial ports, or the kernel's `wwan` class), and then:
+  - **Data**: our own MBIM client (no libmbim) opens the device, reads its capabilities, checks the SIM (no SIM or
+    a PIN-locked one only shows in Settings, quietly), turns the radio on, registers, attaches, connects with the
+    APN (empty first, so the modem and the SIM choose; then the APNs provisioned on the SIM), reads the IP
+    configuration and puts the addresses and MTU on `wwan0` (rtnetlink). It reconnects when the network drops.
+    `PcModem` (a system app) registers a `NetworkAgent` for `wwan0`, so Android gets a metered cellular network with
+    routes, DNS and validation. A NetworkAgent was picked over Ethernet because `EthernetTracker` runs DHCP on the
+    interface (the modem has none) and cannot take an address that changes at every connection.
+    Only MBIM modems get data; a `qmi_wwan` modem gets GPS only.
+  - **GPS**: `android.hardware.gnss-service.pc` (AIDL `android.hardware.gnss` V7, minimal: start and stop, a
+    location from RMC and GGA, satellites from GSV and GSA, the NMEA callback; the extensions report unsupported)
+    asks the daemon for the engine over `/dev/socket/pc_modemd` and reads NMEA back. The daemon tries these ways to
+    start the engine in order until NMEA arrives (`modem/daemon/Gps.cpp`, `kStrategies`), logging each attempt:
+    a serial port that already streams NMEA, QMI LOC over MBIM (NMEA reports; the sentences come as QMI indications
+    and usually on the NMEA port as well), AT commands for Quectel (`AT+QGPS=1`), Sierra (`$GPS_START` written to
+    the NMEA port), Fibocom, Telit, SIMCom, u-blox, and the `AT$GPS=1` and `AT+GPS=1` variants.
+  - **Settings**: Network & internet > Mobile data: the switch (`persist.sys.pc.modem.enabled`), the APN
+    (`persist.sys.pc.modem.apn`, empty for automatic), the modem's state and the GPS state. The entry shows only
+    where the daemon found a modem.
+  - **Diagnostics**: everything the daemon tries and gets goes to logcat with the tag `pc-modemd` (the GNSS HAL
+    uses `pc-gnss`, the app `PcModem`), so the Diagnostics app's log zip shows where it stopped.
+    `adb shell pc-modemd --probe` prints the same report (device capabilities, SIM, radio and registration state,
+    the IP configuration, each GPS strategy and its result, the first NMEA lines); it runs a GPS test of up to
+    100 seconds. `pc-modemd --report` prints the log kept since the daemon started, without the test.
+    The kernel side (`cdc_mbim`, `qmi_wwan`, `option`, `qcserial`, `wwan`, `cdc-wdm`) is already built as modules.
 - **Displays**: `drm_hwcomposer` opens every DRM card; the internal screen paces SurfaceFlinger on two screens.
 - **Wake-ups**: `rootdir/pc-wakeup.sh` stops touchpads and wired network cards from waking a sleeping PC; a
   closed laptop wakes only from the power button or lid. A closed lid keeps a docked laptop awake.
@@ -806,6 +835,7 @@ Not started, in rough order:
 | `docs/` | `UPDATES.md` (update and patch format) and the screenshots |
 | `bootlog/` | `pc-bootlog`, the boot animation that shows the live log |
 | `power/` | `android.hardware.power-service.pc`, the Power HAL (profiles, battery tuning, charge limit) |
+| `modem/` | `pc-modemd` (the WWAN modem's daemon: MBIM data session, GNSS strategies), `android.hardware.gnss-service.pc` (the GNSS HAL) and `PcModem` (the app that gives Android the modem's network) |
 | `audio/`, `wifi/`, `camera/` | HAL configuration; `wifi/pc-radios.sh` turns Wi-Fi back on when a laptop's Wi-Fi key lifts the radio's hardware block (Android does not follow rfkill) |
 | `sepolicy/` | vendor policy, and system_ext policy in `sepolicy/public` and `sepolicy/private` (SELinux is permissive while it is completed) |
 
@@ -973,6 +1003,7 @@ license (see Credits).
 - [mokutil](https://github.com/lcp/mokutil): the reference for queuing a key (MokNew/MokAuth) that pc-installd follows.
 - [GNU xorriso](https://www.gnu.org/software/xorriso/), [mtools](https://www.gnu.org/software/mtools/) and [OpenSSL](https://www.openssl.org): the hybrid ISO, its EFI partition and the key pair.
 - [EDK II](https://github.com/tianocore/edk2) (OVMF) and [QEMU](https://www.qemu.org): the Secure Boot test.
+- [libmbim](https://gitlab.freedesktop.org/mobile-broadband/libmbim), [libqmi](https://gitlab.freedesktop.org/mobile-broadband/libqmi) and [ModemManager](https://www.freedesktop.org/wiki/Software/ModemManager/): read for the MBIM and QMI message layouts (the UUID of the QMI service, the LOC service's messages) that `modem/` implements with its own code; nothing is copied from them.
 - The boot log comes from Mateus Seiboth's (me) projector boot log, [hy300-rk3566/android/bootlog](https://github.com/mateusseiboth/hy300-rk3566/tree/main/android/bootlog): its log model, stages and look, ported here to its native version.
   - Logo: capybara artwork by Mateus Seiboth (me).
   - `bootlog/font/` holds glyph strips rasterized from AOSP's DroidSansMono (`frameworks/base/data/fonts`, Apache License 2.0, `bootlog/font/NOTICE`).
