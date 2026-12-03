@@ -489,7 +489,8 @@ build (options in `/vendor/etc/iptsd/iptsd.conf`). iptsd logs to logcat as `ipts
   48 kHz stereo profile with the capture unmuted; SOF cards (Surface Pro 7) get their DMIC microphones, and Intel
   AVS cards (Chromebooks) their speaker card and DMIC (#59). Recordings no longer stutter: the audio HAL stopped
   pacing capture like the emulator and reads the sound card one period at a time (`patches/hardware/interfaces/0005`
-  and `0006`, #72). The kernel skips HD Audio jack events of a codec without a driver, which panicked a PC
+  and `0006`, #72). An AVS volume control starts at its maximum: the DMIC topology's `DMIC Volume` started at 0 and the
+  microphone recorded silence (`kernel/patches/0013`, #59). The kernel skips HD Audio jack events of a codec without a driver, which panicked a PC
   that restarted right after boot (`kernel/patches/0010`, #80).
 - **Slow drivers**: `kernel/modules.blocklist` keeps modules whose probe takes seconds out of ueventd, which loads
   one module at a time and makes no device node meanwhile; `rootdir/pc-slow-modules.sh` loads them in the
@@ -619,7 +620,7 @@ Notes:
 - **Acer Nitro**: video restarted the screen on 20261128-1319, fixed in 20261128-1800. The Radeon draws.
 - **Acer Aspire S5-391**: Wi-Fi stayed off before 20261130-0804, which fixed it. USB tethering works.
 - **Acer Chromebook Spin 11 R751T**: on 20261201-2051 the speakers (Intel AVS, MAX98357A) play; the built-in
-  microphone records silence, logs asked for. Hardware video showed green stripes on 20261201-2051; the Intel
+  microphone recorded silence on 20261203-1052 (its gain started at 0, fixed in the next version). Hardware video showed green stripes on 20261201-2051; the Intel
   video fixes came in 20261202-1346, not confirmed there. Picking a user right after boot looped (fixed in
   20261203-0803), Guest crashed the login screen and the first user had no System updates entry (fixed in
   20261203-1052).
