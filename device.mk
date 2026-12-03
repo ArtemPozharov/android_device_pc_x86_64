@@ -154,6 +154,16 @@ PRODUCT_PACKAGES += android.hardware.lights-service.pc
 # them lists no sensors, as before.
 PRODUCT_PACKAGES += android.hardware.sensors-service.pc
 
+# Mobile data and GPS of a laptop's built-in WWAN modem (modem/): pc-modemd owns the modem (MBIM data session,
+# GNSS engine), the GNSS HAL turns its NMEA into locations, PcModem gives Android the network on wwan0.
+# The GPS feature is declared for every PC: the HAL answers with no fix when there is no modem.
+PRODUCT_PACKAGES += \
+    pc-modemd \
+    android.hardware.gnss-service.pc \
+    PcModem
+PRODUCT_COPY_FILES += \
+    frameworks/native/data/etc/android.hardware.location.gps.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.location.gps.xml
+
 # Power (power/): profiles, device power saving on battery and the charge limit, our IPower. It
 # replaces AOSP's example APEX (com.android.hardware.power), whose IPower did nothing and whose
 # IPowerStats only reported made-up rails (a modem, a GPU); a PC has no power rails to read.
