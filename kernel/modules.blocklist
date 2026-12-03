@@ -1,0 +1,4 @@
+# Modules ueventd does not load: their probe takes seconds, and ueventd makes no device node while a
+# module loads. rootdir/pc-slow-modules.sh loads them instead, in its own process.
+# hp-wmi: 2 s on an HP Pavilion x360, enough for apexd to give up on its dm-verity devices (#80).
+blocklist hp_wmi
