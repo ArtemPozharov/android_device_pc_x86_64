@@ -13,3 +13,9 @@ service vendor.media.c2-pc /vendor/bin/hw/android.hardware.media.c2-service.pc
 # then on.
 on property:init.svc.vendor.graphics.allocator=restarting
     restart --only-if-running vendor.media.c2-pc
+
+# persist.vendor.pc.hwvideo (PcComponentStore.cpp) is read when the service lists its codecs, and the
+# service starts before the persistent properties load from /data: start it again once they are there,
+# and whenever the switch changes.
+on property:persist.vendor.pc.hwvideo=*
+    restart vendor.media.c2-pc

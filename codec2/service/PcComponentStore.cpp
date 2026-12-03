@@ -26,16 +26,18 @@ namespace {
 
 // The software codecs are 512 (C2Store.cpp), and a smaller number comes first: apps get the hardware.
 // Not AV1's: its 10-bit streams have the profile of the 8-bit ones, and the bridge refuses them, so it is
-// only picked by name. persist.vendor.pc.hwvideo=0 (and a restart) puts the software first again, for a PC whose
-// driver turns out not to work.
+// only picked by name.
 constexpr C2Component::rank_t kRankFirst = 128;
 constexpr C2Component::rank_t kRankLast = 1024;
-constexpr char kSwitch[] = "persist.vendor.pc.hwvideo";
 constexpr char kAv1Decoder[] = "c2.pc.av1.decoder";
 
+// persist.vendor.pc.hwvideo=0, for a PC whose driver turns out not to work: no codec is listed at all.
+// A lower rank was not enough, Chromium picks a hardware decoder whatever its rank (#15). The service
+// restarts when it changes (its .rc), since it first starts before the persistent properties load.
+constexpr char kSwitch[] = "persist.vendor.pc.hwvideo";
+
 C2Component::rank_t findRank(const std::string &component) {
-    const bool isFirst = component != kAv1Decoder && property_get_bool(kSwitch, true);
-    return isFirst ? kRankFirst : kRankLast;
+    return component == kAv1Decoder ? kRankLast : kRankFirst;
 }
 
 }  // namespace
@@ -143,6 +145,7 @@ c2_status_t PcComponentStore::createInterface(
 
 std::vector<std::shared_ptr<const C2Component::Traits>> PcComponentStore::listComponents() {
     std::vector<std::shared_ptr<const C2Component::Traits>> list;
+    if (!property_get_bool(kSwitch, true)) return list;
     for (const auto &factory : listComponentFactories()) {
         std::shared_ptr<C2ComponentInterface> interface;
         if (createInterface(factory->getName(), &interface) != C2_OK) continue;
