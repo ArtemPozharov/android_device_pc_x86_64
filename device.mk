@@ -99,6 +99,11 @@ PC_FIRMWARE_FILES := $(shell cd $(PC_FIRMWARE_DIR) 2>/dev/null && find . \( -typ
 PRODUCT_COPY_FILES += \
     $(foreach f,$(PC_FIRMWARE_FILES),$(PC_FIRMWARE_DIR)/$(f):$(TARGET_COPY_OUT_VENDOR)/firmware/$(f))
 
+# Broadcom's wl (kernel/build_wl.sh) comes with a license that has to accompany every copy of it.
+PC_KERNEL_OUT ?= out/kernel-pc
+PC_WL_LICENSE := $(firstword $(wildcard $(PC_KERNEL_OUT)/modules-install/lib/modules/*/extra/wl-LICENSE.txt))
+PRODUCT_COPY_FILES += $(if $(PC_WL_LICENSE),$(PC_WL_LICENSE):$(TARGET_COPY_OUT_VENDOR)/etc/licenses/broadcom-wl/LICENSE.txt)
+
 # A PC: device type, a pointer standing in for touch (faketouch: the Play Store hides nearly every app
 # from a device without it), Ethernet, USB host, freeform windows.
 PRODUCT_COPY_FILES += \
